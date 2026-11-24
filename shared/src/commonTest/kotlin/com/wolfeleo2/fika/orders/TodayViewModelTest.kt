@@ -20,7 +20,7 @@ import kotlin.time.Instant
 private fun order(id: String, status: OrderStatus, mode: PaymentMode = PaymentMode.PayOnDelivery, paid: Boolean = false, kes: Int? = 1000) =
     Order(id, id, status, "Ann Lee", "0700", "Near the shop", "shirt", mode, paid, kes, -0.3, 36.0, null, null, null)
 
-private class FakeOrders : OrdersRepository, ProfileRepository {
+private class FakeOrders : OrdersRepository {
     var open: Result<List<Order>> = Result.success(emptyList())
     var closed: Result<List<ClosedOrder>> = Result.success(emptyList())
     val events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -33,7 +33,6 @@ private class FakeOrders : OrdersRepository, ProfileRepository {
     override suspend fun startDelivery(orderId: String): Result<Unit> = Result.success(Unit)
     override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?): Result<Unit> = Result.success(Unit)
     override suspend fun markReturned(orderId: String, reason: String): Result<Unit> = Result.success(Unit)
-    override suspend fun riderName() = "Oliver Kamau"
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

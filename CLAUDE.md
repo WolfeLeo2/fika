@@ -6,7 +6,7 @@ Full requirements: @docs/mobile/PRD.md. The web app and backend PRD (`docs/web/P
 
 ## Stack
 
-- **Compose Multiplatform 1.12.2**, shipping **Android only**. The iOS targets and `iosApp/` scaffold stay so an iOS build can be added later, but do not build iOS features or ship it. Keep `commonMain` platform-free.
+- **Compose Multiplatform 1.13.0-rc01**, shipping **Android only**. The iOS targets and `iosApp/` scaffold stay so an iOS build can be added later, but do not build iOS features or ship it. Keep `commonMain` platform-free.
 - **Material 3 Expressive** via `org.jetbrains.compose.material3:material3:1.12.0-alpha03` (based on Jetpack Material3 `1.5.0-alpha22`). Some components that exist in newer AndroidX alphas may be missing; check before using.
 - Navigation: **Navigation 3** (`org.jetbrains.androidx.navigation3:navigation3-*:1.2.0-rc01`).
 - Lifecycle / ViewModel: `org.jetbrains.androidx.lifecycle:lifecycle-*:2.11.0`.

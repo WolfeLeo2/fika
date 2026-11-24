@@ -56,16 +56,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adamglin.phosphoricons.Fill
+import com.adamglin.phosphoricons.fill.NavigationArrow
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.duotone.Package
-import com.adamglin.phosphoricons.duotone.Receipt
-import com.adamglin.phosphoricons.duotone.User
-import com.adamglin.phosphoricons.fill.NavigationArrow
-import com.adamglin.phosphoricons.fill.Package as PackageFill
-import com.adamglin.phosphoricons.fill.Receipt as ReceiptFill
-import com.adamglin.phosphoricons.fill.User as UserFill
+import com.adamglin.phosphoricons.duotone.*
+import com.adamglin.phosphoricons.fill.*
 import com.wolfeleo2.fika.history.HistoryRoute
 import com.wolfeleo2.fika.orders.MainViewModel
 import com.wolfeleo2.fika.orders.Order
@@ -73,6 +69,7 @@ import com.wolfeleo2.fika.orders.TodayViewModel
 import com.wolfeleo2.fika.orders.displayName
 import com.wolfeleo2.fika.orders.endNavigationSession
 import com.wolfeleo2.fika.orders.etaMinutes
+import com.wolfeleo2.fika.tracking.rememberTrackingPermissions
 import com.wolfeleo2.fika.orders.firstName
 import com.wolfeleo2.fika.orders.initials
 import com.wolfeleo2.fika.settings.ThemeSettings
@@ -80,16 +77,24 @@ import com.wolfeleo2.fika.theme.EmphasizedAccelerate
 import com.wolfeleo2.fika.theme.EmphasizedDecelerate
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.today.TodayRoute
+import com.wolfeleo2.solaricons.core.SolarIcon
+import com.wolfeleo2.solaricons.SolarIcons
+import com.wolfeleo2.solaricons.bold.Bill
+import com.wolfeleo2.solaricons.bold.Home
+import com.wolfeleo2.solaricons.bold.User
+import com.wolfeleo2.solaricons.boldduotone.Bill
+import com.wolfeleo2.solaricons.boldduotone.Home
+import com.wolfeleo2.solaricons.boldduotone.User
 import fika.riderapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-private enum class Tab(val label: StringResource, val icon: ImageVector, val selectedIcon: ImageVector) {
-    Today(Res.string.nav_today, PhosphorIcons.Duotone.Package, PhosphorIcons.Fill.PackageFill),
-    History(Res.string.nav_history, PhosphorIcons.Duotone.Receipt, PhosphorIcons.Fill.ReceiptFill),
-    Account(Res.string.nav_account, PhosphorIcons.Duotone.User, PhosphorIcons.Fill.UserFill),
+private enum class Tab(val label: StringResource, val icon: SolarIcon, val selectedIcon: SolarIcon) {
+    Today(Res.string.nav_today, SolarIcons.BoldDuotone.Home, SolarIcons.Bold.Home),
+    History(Res.string.nav_history, SolarIcons.BoldDuotone.Bill, SolarIcons.Bold.Bill),
+    Account(Res.string.nav_account, SolarIcons.BoldDuotone.User, SolarIcons.Bold.User),
 }
 
 /** Space the seamless bottom nav and its fade mask occupy, so lists scroll clear of it. */
@@ -111,6 +116,8 @@ fun MainScreen(
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     val name by viewModel.riderName.collectAsStateWithLifecycle()
     val shop by viewModel.shop.collectAsStateWithLifecycle()
+    val avatarBytes by viewModel.avatarBytes.collectAsStateWithLifecycle()
+    val isUploadingAvatar by viewModel.isUploadingAvatar.collectAsStateWithLifecycle()
     val today by todayViewModel.state.collectAsStateWithLifecycle()
     val themeSettings = koinInject<ThemeSettings>()
     val themeMode by themeSettings.mode.collectAsStateWithLifecycle()
@@ -155,14 +162,23 @@ fun MainScreen(
                 Tab.History -> HistoryRoute(
                     contentPadding = contentPadding,
                 )
-                Tab.Account -> AccountScreen(
-                    name = name,
-                    shop = shop,
-                    themeMode = themeMode,
-                    onThemeMode = themeSettings::set,
-                    onSignOut = { endNavigationSession(); viewModel.signOut() },
-                    contentPadding = contentPadding,
-                )
+                Tab.Account -> {
+                    val permissions = rememberTrackingPermissions()
+                    AccountScreen(
+                        name = name,
+                        shop = shop,
+                        themeMode = themeMode,
+                        onThemeChange = themeSettings::set,
+                        onSignOut = { endNavigationSession(); viewModel.signOut() },
+                        contentPadding = contentPadding,
+                        locationPermission = permissions.hasLocation(),
+                        hasActiveDelivery = activeOrder != null,
+                        avatarBytes = avatarBytes,
+                        isUploadingAvatar = isUploadingAvatar,
+                        onAvatarPick = viewModel::updateAvatar,
+                        onOpenLocationSettings = permissions::openSettings,
+                    )
+                }
             }
         }
 
@@ -181,6 +197,7 @@ fun MainScreen(
             SeamlessBottomNav(
                 selected = tab,
                 initials = initials(name),
+                avatarBytes = avatarBytes,
                 onSelect = { tab = it },
             )
         }
@@ -235,6 +252,7 @@ private fun ActiveDeliveryChip(order: Order, onClick: () -> Unit) {
 private fun SeamlessBottomNav(
     selected: Tab,
     initials: String?,
+    avatarBytes: ByteArray?,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -262,6 +280,7 @@ private fun SeamlessBottomNav(
                     tab = tab,
                     selected = tab == selected,
                     initials = initials,
+                    avatarBytes = avatarBytes,
                     onClick = { onSelect(tab) },
                 )
             }
@@ -274,6 +293,7 @@ private fun SeamlessNavItem(
     tab: Tab,
     selected: Boolean,
     initials: String?,
+    avatarBytes: ByteArray?,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -303,13 +323,13 @@ private fun SeamlessNavItem(
         contentAlignment = Alignment.Center,
     ) {
         if (tab == Tab.Account) {
-            RiderAvatar(initials = initials, size = 28.dp, ring = selected)
+            RiderAvatar(initials = initials, size = 28.dp, ring = selected, avatarBytes = avatarBytes)
         } else {
-            Icon(
-                imageVector = if (selected) tab.selectedIcon else tab.icon,
+            val solarIcon = if (selected) tab.selectedIcon else tab.icon
+            SolarIcon(
+                icon = solarIcon,
                 contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }

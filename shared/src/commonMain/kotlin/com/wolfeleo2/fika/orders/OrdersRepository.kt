@@ -43,12 +43,13 @@ class ShopInfo(
     val tillNumber: String?,
     val paybillNumber: String?,
     val paybillAccount: String?,
+    val shopCode: String? = null,
+    val town: String? = null,
+    val whatsapp: String? = null,
 )
 
 interface ShopRepository {
     suspend fun myShop(): Result<ShopInfo>
 }
 
-interface ProfileRepository {
-    suspend fun riderName(): String?
-}
+

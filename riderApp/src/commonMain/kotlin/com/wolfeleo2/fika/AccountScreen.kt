@@ -1,126 +1,617 @@
 package com.wolfeleo2.fika
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Bold
+import com.adamglin.phosphoricons.Duotone
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.bold.Check
+import com.adamglin.phosphoricons.duotone.DeviceMobile
+import com.adamglin.phosphoricons.duotone.MapPin
+import com.adamglin.phosphoricons.duotone.Money
+import com.adamglin.phosphoricons.duotone.Moon
+import com.adamglin.phosphoricons.duotone.Phone
+import com.adamglin.phosphoricons.duotone.Receipt
+import com.adamglin.phosphoricons.duotone.SignOut
+import com.adamglin.phosphoricons.duotone.Storefront
+import com.adamglin.phosphoricons.duotone.Sun
+import com.adamglin.phosphoricons.regular.CaretDown
+import com.adamglin.phosphoricons.regular.CaretRight
 import com.wolfeleo2.fika.orders.ShopInfo
-import com.wolfeleo2.fika.settings.ThemeMode
 import com.wolfeleo2.fika.orders.initials
+import com.wolfeleo2.fika.settings.ThemeMode
 import com.wolfeleo2.fika.theme.FikaTheme
+import com.wolfeleo2.fika.theme.segmentedShapes
 import fika.riderapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Who is signed in, the shop they work for, a way to call it, and Sign out. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Gap between rows inside one segmented settings group. */
+private val SegmentGap = 2.dp
+
+private fun ThemeMode.labelRes(): StringResource = when (this) {
+    ThemeMode.System -> Res.string.account_theme_system
+    ThemeMode.Light -> Res.string.account_theme_light
+    ThemeMode.Dark -> Res.string.account_theme_dark
+}
+
+private data class AccountInfoItem(
+    val icon: ImageVector,
+    val label: String,
+    val value: String,
+    val onClick: (() -> Unit)? = null,
+)
+
+/**
+ * Pixel / Material 3 Expressive Account & Settings screen.
+ * Centered identity header, segmented preference groups with an inline theme switcher,
+ * shop details, and a confirmation sheet that warns before signing out during an active delivery.
+ */
 @Composable
 fun AccountScreen(
     name: String?,
     shop: ShopInfo?,
     themeMode: ThemeMode,
-    onThemeMode: (ThemeMode) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
     onSignOut: () -> Unit,
     contentPadding: PaddingValues,
+    locationPermission: Boolean = true,
+    hasActiveDelivery: Boolean = false,
+    appVersion: String? = "1.0.0",
+    avatarBytes: ByteArray? = null,
+    isUploadingAvatar: Boolean = false,
+    onAvatarPick: (ByteArray) -> Unit = {},
+    onOpenLocationSettings: () -> Unit = {},
 ) {
-    val spacing = FikaTheme.spacing
     val uriHandler = LocalUriHandler.current
-    val medium = ButtonDefaults.MediumContainerHeight
-    var confirm by rememberSaveable { mutableStateOf(false) }
+    val shopSubtitle = buildString {
+        shop?.name?.takeIf { it.isNotBlank() }?.let { append(it) }
+        shop?.town?.takeIf { it.isNotBlank() }?.let {
+            if (isNotEmpty()) append(", ")
+            append(it)
+        }
+    }.takeIf { it.isNotBlank() }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        RiderAvatar(initials(name), 72.dp)
-        Column(Modifier.padding(top = spacing.xs)) {
-            name?.let { Text(it, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface) }
-            shop?.let {
-                Text(
-                    text = stringResource(Res.string.account_shop) + ": " + it.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    AccountScreenContent(
+        name = name,
+        shopSubtitle = shopSubtitle,
+        themeMode = themeMode,
+        onThemeChange = onThemeChange,
+        onSignOut = onSignOut,
+        contentPadding = contentPadding,
+        locationPermission = locationPermission,
+        hasActiveDelivery = hasActiveDelivery,
+        avatarBytes = avatarBytes,
+        isUploadingAvatar = isUploadingAvatar,
+        onAvatarPick = onAvatarPick,
+        infoItems = buildList {
+            shop?.shopCode?.takeIf { it.isNotBlank() }?.let {
+                add(AccountInfoItem(PhosphorIcons.Duotone.Storefront, stringResource(Res.string.account_shop_code), it))
+            }
+            shop?.tillNumber?.takeIf { it.isNotBlank() }?.let {
+                add(AccountInfoItem(PhosphorIcons.Duotone.Money, stringResource(Res.string.account_till_number), it))
+            }
+            shop?.paybillNumber?.takeIf { it.isNotBlank() }?.let { paybill ->
+                val paybillValue = shop.paybillAccount?.takeIf { it.isNotBlank() }
+                    ?.let { "$paybill, Acc $it" } ?: paybill
+                add(AccountInfoItem(PhosphorIcons.Duotone.Receipt, stringResource(Res.string.account_paybill), paybillValue))
+            }
+            shop?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                add(
+                    AccountInfoItem(
+                        icon = PhosphorIcons.Duotone.Phone,
+                        label = stringResource(Res.string.account_call_shop),
+                        value = phone,
+                        onClick = { uriHandler.openUri("tel:$phone") },
+                    ),
                 )
             }
+            appVersion?.takeIf { it.isNotBlank() }?.let {
+                add(AccountInfoItem(PhosphorIcons.Duotone.DeviceMobile, stringResource(Res.string.account_app_version), it))
+            }
+        },
+        onOpenLocationSettings = onOpenLocationSettings,
+    )
+}
+
+/**
+ * Overload accepting basic string properties, for previews or simplified callers.
+ */
+@Composable
+fun AccountScreen(
+    name: String?,
+    shop: String?,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    onSignOut: () -> Unit,
+    contentPadding: PaddingValues,
+    locationPermission: Boolean = true,
+    hasActiveDelivery: Boolean = false,
+    shopCode: String? = null,
+    appVersion: String? = null,
+    avatarBytes: ByteArray? = null,
+    isUploadingAvatar: Boolean = false,
+    onAvatarPick: (ByteArray) -> Unit = {},
+    onOpenLocationSettings: () -> Unit = {},
+) {
+    AccountScreenContent(
+        name = name,
+        shopSubtitle = shop,
+        themeMode = themeMode,
+        onThemeChange = onThemeChange,
+        onSignOut = onSignOut,
+        contentPadding = contentPadding,
+        locationPermission = locationPermission,
+        hasActiveDelivery = hasActiveDelivery,
+        avatarBytes = avatarBytes,
+        isUploadingAvatar = isUploadingAvatar,
+        onAvatarPick = onAvatarPick,
+        infoItems = buildList {
+            shopCode?.takeIf { it.isNotBlank() }?.let {
+                add(AccountInfoItem(PhosphorIcons.Duotone.Storefront, stringResource(Res.string.account_shop_code), it))
+            }
+            appVersion?.takeIf { it.isNotBlank() }?.let {
+                add(AccountInfoItem(PhosphorIcons.Duotone.DeviceMobile, stringResource(Res.string.account_app_version), it))
+            }
+        },
+        onOpenLocationSettings = onOpenLocationSettings,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AccountScreenContent(
+    name: String?,
+    shopSubtitle: String?,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    onSignOut: () -> Unit,
+    contentPadding: PaddingValues,
+    locationPermission: Boolean,
+    hasActiveDelivery: Boolean,
+    avatarBytes: ByteArray?,
+    isUploadingAvatar: Boolean,
+    onAvatarPick: (ByteArray) -> Unit,
+    infoItems: List<AccountInfoItem>,
+    onOpenLocationSettings: () -> Unit,
+) {
+    val spacing = FikaTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    var showSignOutSheet by rememberSaveable { mutableStateOf(false) }
+    val pickAvatar = rememberAvatarPicker(onAvatarPick)
+
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(
+            start = spacing.md,
+            end = spacing.md,
+            top = contentPadding.calculateTopPadding() + spacing.sm,
+            bottom = contentPadding.calculateBottomPadding() + spacing.lg,
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        item(key = "header") {
+            Text(
+                text = stringResource(Res.string.account_title),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = scheme.onSurface,
+            )
         }
-        shop?.phone?.let { phone ->
-            FilledTonalButton(
-                onClick = { uriHandler.openUri("tel:$phone") },
-                shapes = ButtonDefaults.shapesFor(medium),
-                modifier = Modifier.fillMaxWidth().heightIn(min = medium),
-            ) { Text(stringResource(Res.string.help_action_call_shop, phone), style = ButtonDefaults.textStyleFor(medium)) }
-        }
-        Column(Modifier.padding(top = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Text(stringResource(Res.string.account_appearance), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    ToggleButton(
-                        checked = themeMode == mode,
-                        onCheckedChange = { onThemeMode(mode) },
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            ThemeMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = medium),
-                    ) {
+
+        // Centered identity block with clickable avatar
+        item(key = "identity") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = spacing.xs, bottom = spacing.xxs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                RiderAvatar(
+                    initials = initials(name),
+                    size = 80.dp,
+                    avatarBytes = avatarBytes,
+                    showEditBadge = true,
+                    isUploading = isUploadingAvatar,
+                    onClick = pickAvatar,
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_rider_fallback),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = scheme.onSurface,
+                    )
+                    shopSubtitle?.takeIf { it.isNotBlank() }?.let {
                         Text(
-                            stringResource(
-                                when (mode) {
-                                    ThemeMode.System -> Res.string.theme_system
-                                    ThemeMode.Light -> Res.string.theme_light
-                                    ThemeMode.Dark -> Res.string.theme_dark
-                                },
-                            ),
-                            style = ButtonDefaults.textStyleFor(medium),
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = { confirm = true },
-            shapes = ButtonDefaults.shapesFor(medium),
-            modifier = Modifier.fillMaxWidth().heightIn(min = medium),
-        ) { Text(stringResource(Res.string.sign_out), style = ButtonDefaults.textStyleFor(medium), color = MaterialTheme.colorScheme.error) }
+
+        // Group 1: Preferences (Theme + Location access)
+        item(key = "preferences") {
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                ThemePreferenceRow(
+                    themeMode = themeMode,
+                    onThemeChange = onThemeChange,
+                    shapes = segmentedShapes(index = 0, count = 2),
+                )
+                LocationAccessRow(
+                    locationPermission = locationPermission,
+                    onClick = onOpenLocationSettings,
+                    shapes = segmentedShapes(index = 1, count = 2),
+                )
+            }
+        }
+
+        // Group 2: Shop & app metadata (only rendered when values are supplied)
+        if (infoItems.isNotEmpty()) {
+            item(key = "meta") {
+                Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                    infoItems.forEachIndexed { index, item ->
+                        InfoRow(
+                            icon = item.icon,
+                            label = item.label,
+                            value = item.value,
+                            shapes = segmentedShapes(index = index, count = infoItems.size),
+                            onClick = item.onClick,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Separated destructive action
+        item(key = "sign-out") {
+            Surface(
+                onClick = { showSignOutSheet = true },
+                modifier = Modifier.fillMaxWidth().padding(top = spacing.xs),
+                shape = FikaTheme.shapes.large,
+                color = scheme.surfaceContainerHigh,
+                contentColor = scheme.error,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(PhosphorIcons.Duotone.SignOut, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = stringResource(Res.string.account_sign_out),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
     }
 
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(Res.string.sign_out_title)) },
-            text = { Text(stringResource(Res.string.sign_out_text)) },
-            confirmButton = {
-                TextButton({ confirm = false; onSignOut() }) { Text(stringResource(Res.string.sign_out), color = MaterialTheme.colorScheme.error) }
+    if (showSignOutSheet) {
+        SignOutConfirmationSheet(
+            hasActiveDelivery = hasActiveDelivery,
+            onDismiss = { showSignOutSheet = false },
+            onConfirm = {
+                showSignOutSheet = false
+                onSignOut()
             },
-            dismissButton = { TextButton({ confirm = false }) { Text(stringResource(Res.string.sign_out_cancel)) } },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ThemePreferenceRow(
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    shapes: ListItemShapes,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        SegmentedListItem(
+            onClick = { expanded = true },
+            shapes = shapes,
+            colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerHigh),
+            leadingContent = {
+                Icon(
+                    imageVector = when (themeMode) {
+                        ThemeMode.Dark -> PhosphorIcons.Duotone.Moon
+                        ThemeMode.Light -> PhosphorIcons.Duotone.Sun
+                        ThemeMode.System -> PhosphorIcons.Duotone.Sun
+                    },
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+            supportingContent = {
+                Text(
+                    text = stringResource(themeMode.labelRes()),
+                    color = scheme.onSurfaceVariant,
+                )
+            },
+            trailingContent = {
+                Icon(
+                    imageVector = PhosphorIcons.Regular.CaretDown,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+        ) {
+            Text(
+                text = stringResource(Res.string.account_theme),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(mode.labelRes())) },
+                    onClick = {
+                        onThemeChange(mode)
+                        expanded = false
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = when (mode) {
+                                ThemeMode.Dark -> PhosphorIcons.Duotone.Moon
+                                ThemeMode.Light -> PhosphorIcons.Duotone.Sun
+                                ThemeMode.System -> PhosphorIcons.Duotone.Sun
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    trailingIcon = if (themeMode == mode) {
+                        {
+                            Icon(
+                                imageVector = PhosphorIcons.Bold.Check,
+                                contentDescription = null,
+                                tint = scheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else null,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LocationAccessRow(
+    locationPermission: Boolean,
+    onClick: () -> Unit,
+    shapes: ListItemShapes,
+) {
+    val scheme = MaterialTheme.colorScheme
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = shapes,
+        colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerHigh),
+        leadingContent = {
+            Icon(
+                imageVector = PhosphorIcons.Duotone.MapPin,
+                contentDescription = null,
+                tint = if (locationPermission) scheme.onSurfaceVariant else scheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        supportingContent = {
+            Text(
+                text = stringResource(
+                    if (locationPermission) Res.string.account_location_allowed
+                    else Res.string.account_location_needed,
+                ),
+                color = if (locationPermission) scheme.onSurfaceVariant else scheme.error,
+            )
+        },
+        trailingContent = {
+            Icon(
+                imageVector = PhosphorIcons.Regular.CaretRight,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+    ) {
+        Text(
+            text = stringResource(Res.string.account_location_access),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InfoRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    shapes: ListItemShapes,
+    onClick: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    SegmentedListItem(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        shapes = shapes,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = scheme.surfaceContainerHigh,
+            disabledContainerColor = scheme.surfaceContainerHigh,
+            disabledContentColor = scheme.onSurface,
+            disabledLeadingContentColor = scheme.onSurfaceVariant,
+            disabledTrailingContentColor = scheme.onSurfaceVariant,
+        ),
+        leadingContent = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
+                )
+                if (onClick != null) {
+                    Icon(
+                        imageVector = PhosphorIcons.Regular.CaretRight,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        },
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SignOutConfirmationSheet(
+    hasActiveDelivery: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = FikaTheme.spacing
+    val medium = ButtonDefaults.MediumContainerHeight
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg)
+                .padding(bottom = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Text(
+                    text = stringResource(Res.string.account_sign_out_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        if (hasActiveDelivery) Res.string.account_sign_out_active_warning
+                        else Res.string.account_sign_out_body,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Button(
+                    onClick = onConfirm,
+                    shapes = ButtonDefaults.shapesFor(medium),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = scheme.error,
+                        contentColor = scheme.onError,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = medium),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.account_sign_out),
+                        style = ButtonDefaults.textStyleFor(medium),
+                    )
+                }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapesFor(medium),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = medium),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.action_cancel),
+                        style = ButtonDefaults.textStyleFor(medium),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun AccountScreenPreview() {
+    FikaTheme {
+        AccountScreen(
+            name = "Leo Munene",
+            shop = ShopInfo(
+                name = "Fika Roastery",
+                phone = "+254712345678",
+                tillNumber = "584920",
+                paybillNumber = "522522",
+                paybillAccount = "123456",
+                shopCode = "FIKA01",
+                town = "Nakuru",
+            ),
+            themeMode = ThemeMode.System,
+            onThemeChange = {},
+            onSignOut = {},
+            contentPadding = PaddingValues(0.dp),
+            locationPermission = true,
+            hasActiveDelivery = false,
+            appVersion = "1.0.0",
         )
     }
 }

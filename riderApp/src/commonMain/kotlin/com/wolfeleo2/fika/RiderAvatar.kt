@@ -1,35 +1,114 @@
 package com.wolfeleo2.fika
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Duotone
+import com.adamglin.phosphoricons.duotone.Camera
 import com.adamglin.phosphoricons.duotone.User
+import org.jetbrains.compose.resources.decodeToImageBitmap
 
-/** The rider's avatar: initials in a circle (profiles has no photo), a person icon until they load. */
+/** The rider's avatar: photo if available, fallback initials in a circle, person icon until they load. */
 @Composable
-fun RiderAvatar(initials: String?, size: Dp, modifier: Modifier = Modifier, ring: Boolean = false) {
+fun RiderAvatar(
+    initials: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    avatarBytes: ByteArray? = null,
+    ring: Boolean = false,
+    showEditBadge: Boolean = false,
+    isUploading: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.size(size).then(if (ring) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier),
-        shape = CircleShape,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
+    val imageBitmap = remember(avatarBytes) {
+        avatarBytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() }
+    }
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (initials != null) Text(initials, style = if (size < 40.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleSmall)
-            else Icon(PhosphorIcons.Duotone.User, null, Modifier.size(size / 2))
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (ring) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier)
+                .then(if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier),
+            shape = CircleShape,
+            color = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                if (imageBitmap != null) {
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                } else if (initials != null) {
+                    Text(
+                        text = initials,
+                        style = if (size < 40.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
+                    )
+                } else {
+                    Icon(PhosphorIcons.Duotone.User, contentDescription = null, modifier = Modifier.size(size / 2))
+                }
+
+                if (isUploading) {
+                    Surface(
+                        color = scheme.scrim.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(size / 2.5f),
+                                strokeWidth = 2.dp,
+                                color = scheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showEditBadge && (size >= 48.dp)) {
+            val badgeSize = (size / 3f).coerceIn(24.dp, 32.dp)
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(badgeSize)
+                    .border(2.dp, scheme.surface, CircleShape),
+                shape = CircleShape,
+                color = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = PhosphorIcons.Duotone.Camera,
+                        contentDescription = null,
+                        modifier = Modifier.size(badgeSize * 0.55f),
+                    )
+                }
+            }
         }
     }
 }

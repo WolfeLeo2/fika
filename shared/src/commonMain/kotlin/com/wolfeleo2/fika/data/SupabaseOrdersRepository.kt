@@ -7,7 +7,6 @@ import com.wolfeleo2.fika.orders.PayMethod
 import com.wolfeleo2.fika.orders.OrdersRepository
 import com.wolfeleo2.fika.orders.PaymentMode
 import com.wolfeleo2.fika.orders.PaymentOutcome
-import com.wolfeleo2.fika.orders.ProfileRepository
 import com.wolfeleo2.fika.orders.RpcError
 import com.wolfeleo2.fika.orders.RpcFailure
 import com.wolfeleo2.fika.orders.mapRpcError
@@ -72,9 +71,6 @@ private class ClosedDto(
 @Serializable
 private class StatusDto(val status: String)
 
-@Serializable
-private class ProfileDto(@SerialName("full_name") val fullName: String? = null)
-
 private val OPEN = listOf("assigned", "picked_up", "on_the_way")
 private val CLOSED = listOf("delivered", "returned")
 
@@ -87,7 +83,7 @@ private inline fun <T> result(block: () -> T): Result<T> = try {
     Result.failure(e)
 }
 
-class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRepository, ProfileRepository {
+class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRepository {
 
     override suspend fun openOrders(): Result<List<Order>> = result {
         supabase.from("orders")
@@ -209,8 +205,4 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
     } catch (e: Exception) {
         Result.failure(RpcFailure(RpcError.Unknown))
     }
-
-    override suspend fun riderName(): String? =
-        result { supabase.from("profiles").select(Columns.list("full_name")).decodeList<ProfileDto>() }
-            .getOrNull()?.firstOrNull()?.fullName
 }

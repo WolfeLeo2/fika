@@ -9,6 +9,7 @@ import com.wolfeleo2.fika.auth.AuthRepository
 import com.wolfeleo2.fika.auth.SignInViewModel
 import com.wolfeleo2.fika.data.SupabaseAuthRepository
 import com.wolfeleo2.fika.data.SupabaseOrdersRepository
+import com.wolfeleo2.fika.data.SupabaseProfileRepository
 import com.wolfeleo2.fika.data.SupabaseShopRepository
 import com.wolfeleo2.fika.data.SupabaseTrackingRepository
 import com.wolfeleo2.fika.orders.CollectViewModel
@@ -17,7 +18,7 @@ import com.wolfeleo2.fika.orders.HistoryViewModel
 import com.wolfeleo2.fika.orders.MainViewModel
 import com.wolfeleo2.fika.orders.OrderDetailViewModel
 import com.wolfeleo2.fika.orders.OrdersRepository
-import com.wolfeleo2.fika.orders.ProfileRepository
+import com.wolfeleo2.fika.profile.ProfileRepository
 import com.wolfeleo2.fika.orders.ShopRepository
 import com.wolfeleo2.fika.orders.TodayViewModel
 import com.wolfeleo2.fika.settings.ThemeSettings
@@ -42,9 +43,8 @@ fun sharedModule(config: SupabaseConfig) = module {
     single<AuthRepository> { SupabaseAuthRepository(get()) }
     viewModelOf(::SignInViewModel)
     single<Clock> { Clock.System }
-    single { SupabaseOrdersRepository(get()) }
-    single<OrdersRepository> { get<SupabaseOrdersRepository>() }
-    single<ProfileRepository> { get<SupabaseOrdersRepository>() }
+    single<OrdersRepository> { SupabaseOrdersRepository(get()) }
+    single<ProfileRepository> { SupabaseProfileRepository(get()) }
     viewModelOf(::TodayViewModel)
     viewModelOf(::HistoryViewModel)
     viewModelOf(::MainViewModel)
