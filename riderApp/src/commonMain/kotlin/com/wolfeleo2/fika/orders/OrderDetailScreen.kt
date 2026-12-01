@@ -55,18 +55,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.bold.Check
-import com.adamglin.phosphoricons.duotone.GpsSlash
-import com.adamglin.phosphoricons.duotone.NavigationArrow
-import com.adamglin.phosphoricons.duotone.Notepad
-import com.adamglin.phosphoricons.duotone.Phone
-import com.adamglin.phosphoricons.fill.NavigationArrow
-import com.adamglin.phosphoricons.regular.CaretLeft
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.AltArrowLeft
+import io.github.wolfeleo2.solaricons.bold.CheckSquare
+import io.github.wolfeleo2.solaricons.bold.Plane
+import io.github.wolfeleo2.solaricons.boldduotone.Gps
+import io.github.wolfeleo2.solaricons.boldduotone.Notes
+import io.github.wolfeleo2.solaricons.boldduotone.Phone
+import io.github.wolfeleo2.solaricons.boldduotone.StreetsNavigation
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.today.OfflineBanner
 import com.wolfeleo2.fika.tracking.BatteryDialog
@@ -74,6 +71,14 @@ import com.wolfeleo2.fika.tracking.LocationReasonDialog
 import com.wolfeleo2.fika.tracking.TrackingBanner
 import com.wolfeleo2.fika.tracking.rememberTrackingPermissions
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.bold.StreetsNavigation
+import io.github.wolfeleo2.solaricons.bold.VerifiedCheck
+import io.github.wolfeleo2.solaricons.linear.AltArrowLeft
+import io.github.wolfeleo2.solaricons.linear.Notes
+import io.github.wolfeleo2.solaricons.linear.Phone
+import io.github.wolfeleo2.solaricons.linear.Plane
+import io.github.wolfeleo2.solaricons.linear.StreetsNavigation
+import io.github.wolfeleo2.solaricons.linear.VerifiedCheck
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -164,7 +169,7 @@ fun OrderDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(PhosphorIcons.Regular.CaretLeft, stringResource(Res.string.back))
+                        SolarIcon(SolarIcons.Linear.AltArrowLeft, stringResource(Res.string.back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -288,14 +293,17 @@ private fun CustomerHeader(order: Order, onCall: () -> Unit, onDirections: (() -
             order.landmark?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            order.placeName?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         onDirections?.let {
             FilledTonalIconButton(onClick = it, modifier = Modifier.size(56.dp)) {
-                Icon(PhosphorIcons.Duotone.NavigationArrow, stringResource(Res.string.action_google_maps), Modifier.size(24.dp))
+                SolarIcon(SolarIcons.Linear.StreetsNavigation, stringResource(Res.string.action_google_maps), Modifier.size(24.dp))
             }
         }
         FilledTonalIconButton(onClick = onCall, enabled = order.customerPhone != null, modifier = Modifier.size(56.dp)) {
-            Icon(PhosphorIcons.Duotone.Phone, stringResource(Res.string.action_call), Modifier.size(24.dp))
+            SolarIcon(SolarIcons.Linear.Phone, stringResource(Res.string.action_call), Modifier.size(24.dp))
         }
     }
 }
@@ -357,11 +365,11 @@ private fun StatusProgress(status: OrderStatus, modifier: Modifier = Modifier) {
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isCompleted) {
-                            Icon(
-                                imageVector = PhosphorIcons.Bold.Check,
+                            SolarIcon(
+                                icon = SolarIcons.Bold.VerifiedCheck,
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp),
-                                tint = green.onSuccess,
+                                primaryColor = green.onSuccess,
                             )
                         }
                     }
@@ -408,7 +416,7 @@ private fun MissingDestinationBanner(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(PhosphorIcons.Duotone.GpsSlash, contentDescription = null, modifier = Modifier.size(24.dp))
+            SolarIcon(SolarIcons.BoldDuotone.Gps, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(stringResource(Res.string.banner_no_location), style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -459,7 +467,7 @@ private fun RiderNotesCallout(notes: String, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Row(Modifier.padding(FikaTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm)) {
-            Icon(PhosphorIcons.Duotone.Notepad, contentDescription = null, modifier = Modifier.size(20.dp))
+            SolarIcon(SolarIcons.Linear.Notes, contentDescription = null, modifier = Modifier.size(20.dp))
             Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
                 Text(stringResource(Res.string.detail_note), style = MaterialTheme.typography.labelLarge)
                 Text(notes, style = MaterialTheme.typography.bodyMedium)
@@ -517,7 +525,7 @@ private fun BottomActionSection(
                         shapes = ButtonDefaults.shapesFor(medium),
                         modifier = Modifier.weight(1f).heightIn(min = medium),
                     ) {
-                        Icon(PhosphorIcons.Fill.NavigationArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        SolarIcon(SolarIcons.Linear.Plane, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(
                             text = stringResource(Res.string.action_navigate),
                             style = ButtonDefaults.textStyleFor(medium),

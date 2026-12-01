@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,9 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -52,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wolfeleo2.fika.rememberReducedMotion
@@ -62,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Duration.Companion.milliseconds
 
 /** How long the next delivery is offered before it opens on its own. */
 private const val AUTO_ADVANCE_MILLIS = 5_000
@@ -116,17 +115,17 @@ fun DeliveredScreen(
         if (reduced) return@LaunchedEffect
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         launch { burst.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessLow)) }
-        launch { delay(250); ringA.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
-        launch { delay(400); ringB.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
-        launch { delay(380); check.animateTo(1f, tween(420, easing = EmphasizedDecelerate)) }
-        rise.forEachIndexed { index, step -> launch { delay(500L + 110L * index); step.animateTo(1f, motion.defaultSpatialSpec()) } }
+        launch { delay(250.milliseconds); ringA.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
+        launch { delay(400.milliseconds); ringB.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
+        launch { delay(380.milliseconds); check.animateTo(1f, tween(420, easing = EmphasizedDecelerate)) }
+        rise.forEachIndexed { index, step -> launch { delay((500L + 110L * index).milliseconds); step.animateTo(1f, motion.defaultSpatialSpec()) } }
     }
 
     val next = state.next
     // Starts once the entrance is done, and only when there is a next order to offer.
     LaunchedEffect(next?.id, reduced) {
         if (next == null || reduced) return@LaunchedEffect
-        delay(1_000)
+        delay(1_000.milliseconds)
         countdown.animateTo(1f, tween(AUTO_ADVANCE_MILLIS, easing = LinearEasing))
         onNext(next.id)
     }
@@ -196,7 +195,7 @@ fun DeliveredScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(Res.string.success_next), style = MaterialTheme.typography.labelMedium)
                             Text(
-                                listOfNotNull(displayName(next.customerName), next.landmark?.substringBefore(',')).joinToString(", "),
+                                listOfNotNull(displayName(next.customerName), next.where?.substringBefore(',')).joinToString(", "),
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -205,20 +204,15 @@ fun DeliveredScreen(
                     }
                     if (!reduced) {
                         // The countdown: a thin line near the bottom edge of the button that fills over five seconds.
-                        Box(
-                            Modifier
+                        LinearProgressIndicator(
+                            progress = { countdown.value },
+                            modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(start = 32.dp, end = 32.dp, bottom = 12.dp)
                                 .fillMaxWidth()
-                                .height(4.dp)
-                                .background(green.success.copy(alpha = 0.2f), CircleShape)
-                                .drawBehind {
-                                    drawRoundRect(
-                                        green.success,
-                                        size = Size(size.width * countdown.value, size.height),
-                                        cornerRadius = CornerRadius(size.height / 2),
-                                    )
-                                },
+                                .height(4.dp),
+                            color = green.success,
+                            trackColor = green.success.copy(alpha = 0.2f),
                         )
                     }
                 }
@@ -263,5 +257,40 @@ private fun DrawScope.drawCheck(progress: Float, color: Color) {
 private fun Chip(text: String) {
     Surface(shape = RoundedCornerShape(50), color = FikaTheme.success.onSuccessContainer.copy(alpha = 0.35f), contentColor = FikaTheme.success.onSuccess) {
         Text(text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Preview
+@Composable
+private fun DeliveredScreenPreview() {
+    FikaTheme {
+        DeliveredScreen(
+            customerName = "Wanjiku Mwangi",
+            outcome = PaymentOutcome.Mpesa,
+            amountKes = 850,
+            time = "14:32",
+            state = DeliveredUiState(
+                doneToday = 5,
+                next = Order(
+                    id = "ord-2",
+                    code = "FK-105",
+                    status = OrderStatus.Assigned,
+                    customerName = "Brian Ochieng",
+                    customerPhone = "+254722334455",
+                    landmark = "Riverside Square",
+                    items = "1x Iced Latte",
+                    paymentMode = PaymentMode.Prepaid,
+                    paid = true,
+                    amountKes = 650,
+                    destLat = -1.261,
+                    destLng = 36.804,
+                    riderNotes = null,
+                    etaSeconds = null,
+                    distanceM = null,
+                ),
+            ),
+            onNext = {},
+            onHome = {},
+        )
     }
 }

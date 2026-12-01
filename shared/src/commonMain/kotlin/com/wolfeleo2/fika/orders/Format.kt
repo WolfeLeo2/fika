@@ -35,15 +35,6 @@ fun initials(name: String?): String? {
     return (parts.first().first().toString() + (parts.drop(1).firstOrNull()?.first() ?: "")).uppercase()
 }
 
-enum class Greeting { Morning, Afternoon, Evening }
-
-/** Time of day in Africa/Nairobi: before 12 is morning, before 17 afternoon, otherwise evening. */
-fun greetingFor(now: Instant): Greeting = when (now.toLocalDateTime(NairobiTime).time.hour) {
-    in 0..11 -> Greeting.Morning
-    in 12..16 -> Greeting.Afternoon
-    else -> Greeting.Evening
-}
-
 fun startOfTodayNairobi(now: Instant): Instant =
     now.toLocalDateTime(NairobiTime).date.atStartOfDayIn(NairobiTime)
 

@@ -20,10 +20,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.duotone.Camera
-import com.adamglin.phosphoricons.duotone.User
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.boldduotone.Camera
+import io.github.wolfeleo2.solaricons.boldduotone.User
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.Camera
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 /** The rider's avatar: photo if available, fallback initials in a circle, person icon until they load. */
@@ -70,7 +71,7 @@ fun RiderAvatar(
                         style = if (size < 40.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
                     )
                 } else {
-                    Icon(PhosphorIcons.Duotone.User, contentDescription = null, modifier = Modifier.size(size / 2))
+                    SolarIcon(SolarIcons.BoldDuotone.User, contentDescription = null, modifier = Modifier.size(size / 2))
                 }
 
                 if (isUploading) {
@@ -102,8 +103,8 @@ fun RiderAvatar(
                 contentColor = scheme.onPrimary,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = PhosphorIcons.Duotone.Camera,
+                    SolarIcon(
+                        icon = SolarIcons.Linear.Camera,
                         contentDescription = null,
                         modifier = Modifier.size(badgeSize * 0.55f),
                     )

@@ -60,7 +60,16 @@ class SupabaseAuthRepository(private val supabase: SupabaseClient) : AuthReposit
         if (dto == null) ShopLookup.NotFound else ShopLookup.Found(
             Shop(
                 name = dto.name,
-                logoUrl = dto.logoPath?.let { supabase.storage.from("logos").publicUrl(it) },
+                // The logo is a nice-to-have: a failed download must not fail the lookup.
+                logoBytes = dto.logoPath?.let { path ->
+                    try {
+                        supabase.storage.from("logos").downloadPublic(path)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                },
                 status = when (dto.status) {
                     "suspended" -> ShopStatus.Suspended
                     "pending" -> ShopStatus.Pending

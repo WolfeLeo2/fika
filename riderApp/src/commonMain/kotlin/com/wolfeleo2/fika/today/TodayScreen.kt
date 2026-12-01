@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,27 +24,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.duotone.Bag
-import com.adamglin.phosphoricons.duotone.CheckCircle
-import com.adamglin.phosphoricons.duotone.Clock
-import com.adamglin.phosphoricons.duotone.GpsSlash
-import com.adamglin.phosphoricons.duotone.Notepad
-import com.adamglin.phosphoricons.duotone.Package
-import com.adamglin.phosphoricons.duotone.Phone
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.boldduotone.Bag
+import io.github.wolfeleo2.solaricons.boldduotone.Box
+import io.github.wolfeleo2.solaricons.boldduotone.CheckCircle
+import io.github.wolfeleo2.solaricons.boldduotone.ClockCircle
+import io.github.wolfeleo2.solaricons.boldduotone.Gps
+import io.github.wolfeleo2.solaricons.boldduotone.Notes
+import io.github.wolfeleo2.solaricons.boldduotone.Phone
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.orders.ClosedOrder
-import com.wolfeleo2.fika.orders.Greeting
 import com.wolfeleo2.fika.orders.Order
 import com.wolfeleo2.fika.orders.OrderStatus
 import com.wolfeleo2.fika.orders.PaymentMode
@@ -63,6 +66,12 @@ import com.wolfeleo2.fika.theme.segmentedShapes
 import com.wolfeleo2.fika.tracking.TrackingBanner
 import com.wolfeleo2.fika.tracking.rememberTrackingPermissions
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.bold.Box
+import io.github.wolfeleo2.solaricons.bold.CheckCircle
+import io.github.wolfeleo2.solaricons.boldduotone.BagSmile
+import io.github.wolfeleo2.solaricons.boldduotone.Shop
+import io.github.wolfeleo2.solaricons.linear.Notes
+import io.github.wolfeleo2.solaricons.linear.Phone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -71,7 +80,7 @@ private val SegmentGap = 2.dp
 
 @Composable
 fun TodayRoute(
-    riderName: String?,
+    shopName: String?,
     onOpenOrder: (String) -> Unit,
     contentPadding: PaddingValues,
     viewModel: TodayViewModel = koinViewModel(),
@@ -84,7 +93,7 @@ fun TodayRoute(
     }
     TodayScreen(
         state = state,
-        riderName = riderName,
+        shopName = shopName,
         onRefresh = viewModel::refresh,
         onOpenOrder = onOpenOrder,
         onResumeTracking = viewModel::resumeTracking,
@@ -97,7 +106,7 @@ fun TodayRoute(
 @Composable
 fun TodayScreen(
     state: TodayUiState,
-    riderName: String?,
+    shopName: String?,
     onRefresh: () -> Unit,
     onOpenOrder: (String) -> Unit,
     onResumeTracking: () -> Unit,
@@ -118,10 +127,16 @@ fun TodayScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(SegmentGap),
         ) {
-            item { Header(state.greeting, riderName) }
+            item { Header(shopName) }
 
             if (state.offline) {
-                item { OfflineBanner(Modifier.padding(top = spacing.sm)) }
+                item {
+                    OfflineBanner(
+                        Modifier.padding(top = spacing.sm),
+                        message = stringResource(Res.string.today_load_failed),
+                        onRetry = onRefresh,
+                    )
+                }
             }
 
             if (state.loading) {
@@ -134,7 +149,8 @@ fun TodayScreen(
                         ActiveOrderCard(
                             order = order,
                             onOpen = { onOpenOrder(order.id) },
-                            onCall = { order.customerPhone?.let { uriHandler.openUri("tel:$it") } },
+                            // No phone, no call button: a button that does nothing is worse than none.
+                            onCall = order.customerPhone?.let { phone -> { uriHandler.openUri("tel:$phone") } },
                             modifier = Modifier.animateItem().padding(top = spacing.md),
                         )
                     }
@@ -167,7 +183,17 @@ fun TodayScreen(
                             modifier = Modifier.fillParentMaxHeight(0.7f),
                             contentAlignment = Alignment.Center,
                         ) {
-                            EmptyState(caughtUp = state.deliveredCount > 0)
+                            EmptyState(
+                                title = stringResource(
+                                    when {
+                                        state.deliveredCount > 0 -> Res.string.today_caught_up
+                                        state.closedKnown -> Res.string.today_empty_title
+                                        // Today's history failed to load, so "No deliveries yet" might be false.
+                                        else -> Res.string.today_nothing_now
+                                    },
+                                ),
+                                caughtUp = state.deliveredCount > 0,
+                            )
                         }
                     }
                 }
@@ -177,6 +203,7 @@ fun TodayScreen(
 }
 
 /** Matches ActiveOrderCard + Up next segmented rows to avoid layout shift while loading. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TodaySkeleton(modifier: Modifier = Modifier) {
     val spacing = FikaTheme.spacing
@@ -187,7 +214,7 @@ private fun TodaySkeleton(modifier: Modifier = Modifier) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = FikaTheme.shapes.large,
-            color = scheme.surfaceContainerLow,
+            color = scheme.surfaceContainer,
         ) {
             Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 ShimmerBox(Modifier.width(68.dp).height(12.dp))
@@ -218,18 +245,18 @@ private fun TodaySkeleton(modifier: Modifier = Modifier) {
                 ShimmerBox(Modifier.width(96.dp).height(16.dp))
                 ShimmerBox(Modifier.width(84.dp).height(14.dp))
             }
-            QueueRowSkeleton(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-            QueueRowSkeleton(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
+            QueueRowSkeleton(segmentedShapes(0, 2).shape)
+            QueueRowSkeleton(segmentedShapes(1, 2).shape)
         }
     }
 }
 
 @Composable
-private fun QueueRowSkeleton(shape: RoundedCornerShape) {
+private fun QueueRowSkeleton(shape: Shape) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = FikaTheme.spacing.md, vertical = FikaTheme.spacing.sm),
@@ -247,35 +274,51 @@ private fun QueueRowSkeleton(shape: RoundedCornerShape) {
     }
 }
 
+/** Which shop's deliveries these are: a rider with two shops has two accounts and must be able to tell. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Header(greeting: Greeting, riderName: String?) {
-    val hello = stringResource(
-        when (greeting) {
-            Greeting.Morning -> Res.string.greeting_morning
-            Greeting.Afternoon -> Res.string.greeting_afternoon
-            Greeting.Evening -> Res.string.greeting_evening
-        },
-    )
+private fun Header(shopName: String?) {
     Text(
-        text = if (riderName != null) stringResource(Res.string.greeting_with_name, hello, riderName) else hello,
+        // Empty while the shop loads, so the list below doesn't jump when the name arrives.
+        text = shopName.orEmpty(),
         style = MaterialTheme.typography.headlineSmallEmphasized,
         color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = FikaTheme.spacing.xxs).semantics { heading() },
     )
 }
 
+/** A load failed and what's shown may be stale. With [onRetry], the banner offers "Try again". */
 @Composable
-internal fun OfflineBanner(modifier: Modifier = Modifier) {
+internal fun OfflineBanner(
+    modifier: Modifier = Modifier,
+    message: String = stringResource(Res.string.error_no_connection),
+    onRetry: (() -> Unit)? = null,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = FikaTheme.shapes.medium,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
-        Text(
-            text = stringResource(Res.string.error_no_connection),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = FikaTheme.spacing.md, vertical = FikaTheme.spacing.xs),
-        )
+        Row(
+            Modifier.padding(start = FikaTheme.spacing.md, end = FikaTheme.spacing.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = FikaTheme.spacing.sm),
+            )
+            onRetry?.let {
+                TextButton(
+                    onClick = it,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(Res.string.action_try_again)) }
+            }
+        }
     }
 }
 
@@ -292,20 +335,20 @@ private fun SectionHeading(title: String, modifier: Modifier = Modifier, trailin
 }
 
 @Composable
-private fun EmptyState(caughtUp: Boolean, modifier: Modifier = Modifier) {
+private fun EmptyState(title: String, caughtUp: Boolean, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs),
     ) {
-        Icon(
-            imageVector = if (caughtUp) PhosphorIcons.Duotone.CheckCircle else PhosphorIcons.Duotone.Package,
+        SolarIcon(
+            icon = if (caughtUp) SolarIcons.Bold.CheckCircle else SolarIcons.Bold.Box,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            primaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(40.dp),
         )
         Text(
-            text = stringResource(if (caughtUp) Res.string.today_caught_up else Res.string.today_empty_title),
+            text = title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -323,7 +366,7 @@ private fun EmptyState(caughtUp: Boolean, modifier: Modifier = Modifier) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ActiveOrderCard(order: Order, onOpen: () -> Unit, onCall: () -> Unit, modifier: Modifier = Modifier) {
+private fun ActiveOrderCard(order: Order, onOpen: () -> Unit, onCall: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val medium = ButtonDefaults.MediumContainerHeight
 
@@ -340,7 +383,12 @@ private fun ActiveOrderCard(order: Order, onOpen: () -> Unit, onCall: () -> Unit
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(displayName(order.customerName), style = MaterialTheme.typography.headlineMedium)
-                    order.landmark?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    // The customer's own words first, then the area name from the pin.
+                    val landmark = order.landmark?.takeIf { it.isNotBlank() }
+                    landmark?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    order.placeName?.takeIf { it.isNotBlank() && it != landmark }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 order.etaSeconds?.let { eta ->
                     Column(horizontalAlignment = Alignment.End) {
@@ -361,7 +409,7 @@ private fun ActiveOrderCard(order: Order, onOpen: () -> Unit, onCall: () -> Unit
 
             order.riderNotes?.takeIf { it.isNotBlank() }?.let { notes ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
-                    Icon(PhosphorIcons.Duotone.Notepad, contentDescription = null, modifier = Modifier.size(20.dp))
+                    SolarIcon(SolarIcons.Linear.Notes, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(notes, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -374,13 +422,15 @@ private fun ActiveOrderCard(order: Order, onOpen: () -> Unit, onCall: () -> Unit
                 ) {
                     Text(stringResource(Res.string.action_open_delivery), style = ButtonDefaults.textStyleFor(medium))
                 }
-                FilledTonalButton(
-                    onClick = onCall,
-                    shapes = ButtonDefaults.shapesFor(medium),
-                    modifier = Modifier.size(medium),
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Icon(PhosphorIcons.Duotone.Phone, stringResource(Res.string.action_call), Modifier.size(24.dp))
+                if (onCall != null) {
+                    FilledTonalButton(
+                        onClick = onCall,
+                        shapes = ButtonDefaults.shapesFor(medium),
+                        modifier = Modifier.size(medium),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        SolarIcon(SolarIcons.Linear.Phone, stringResource(Res.string.action_call), Modifier.size(24.dp))
+                    }
                 }
             }
         }
@@ -400,20 +450,20 @@ private fun QueueRow(order: Order, shapes: ListItemShapes, modifier: Modifier = 
         onClick = onClick,
         shapes = shapes,
         modifier = modifier,
-        // The page is plain surface, so the rows need their own tone to read as rows.
+        // Same raised card colour as History, so rows read the same on every tab.
         colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainer),
         leadingContent = {
-            Icon(if (inBag) PhosphorIcons.Duotone.Bag else PhosphorIcons.Duotone.Clock, contentDescription = null)
+            SolarIcon(if (inBag) SolarIcons.BoldDuotone.BagSmile else SolarIcons.BoldDuotone.Shop, contentDescription = null)
         },
         overlineContent = {
             Text(stringResource(if (inBag) Res.string.queue_in_bag else Res.string.queue_at_shop, order.code))
         },
         supportingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
             if (order.hasDestination) {
-                order.landmark?.let { Text(it) }
+                order.where?.let { Text(it) }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-                    Icon(PhosphorIcons.Duotone.GpsSlash, contentDescription = null, modifier = Modifier.size(16.dp), tint = scheme.error)
+                    SolarIcon(SolarIcons.BoldDuotone.Gps, contentDescription = null, modifier = Modifier.size(16.dp), primaryColor = scheme.error)
                     Text(stringResource(Res.string.warning_no_location), color = scheme.error)
                 }
             }
@@ -513,7 +563,7 @@ private fun TodayScreenPreview() {
                 tracking = true,
                 locationPermission = true,
             ),
-            riderName = "Leo",
+            shopName = "Amani Boutique",
             onRefresh = {},
             onOpenOrder = {},
             onResumeTracking = {},
@@ -529,7 +579,7 @@ private fun TodayScreenLoadingPreview() {
     FikaTheme {
         TodayScreen(
             state = TodayUiState(loading = true),
-            riderName = "Leo",
+            shopName = "Amani Boutique",
             onRefresh = {},
             onOpenOrder = {},
             onResumeTracking = {},

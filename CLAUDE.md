@@ -53,10 +53,10 @@ The Supabase project, migrations and edge functions live in the **web repo** und
 Key tables: `tenants`, `memberships`, `profiles`, `customers`, `orders`, `rider_positions`, `order_events` (audit trail); view `rider_history`. Every business row has `tenant_id`; RLS keeps a rider inside their own shop. The app never sends `tenant_id` to RPCs: the server derives it from the rider's membership. Order status enum: `created`, `assigned`, `picked_up`, `on_the_way`, `delivered`, `returned`, `cancelled`.
 
 What a signed-in rider can read directly (RLS, `select` only):
-- `orders` assigned to them.
+- `orders` assigned to them. `place_name` is the reverse-geocoded name of the pin (set by the web `track-set-location` function, null when unknown); `landmark` is the customer's own words. Show the landmark first, then the place name.
 - `customers` linked to one of their `assigned` / `picked_up` / `on_the_way` orders (name, phone, saved location, landmark).
 - Their own shop's row in `tenants` (name, `logo_path`, till/paybill, `status`).
-- Their own `profiles` row.
+- Their own `profiles` row (`full_name`, `phone`, `avatar_path`).
 - `rider_history` for past orders (customer phone hidden after 24 h).
 
 Realtime: subscribe to `postgres_changes` on `orders` (RLS applies). A reassigned order stops matching the rider's policy, so Realtime sends nothing for it: refetch the list on every event, on resume and on pull to refresh, and treat an order that disappears as reassigned.
@@ -68,6 +68,8 @@ RPCs the app calls:
 - `rider_report_position(lat, lng, heading, speed, accuracy, eta_seconds?, distance_m?)` — upserts the rider's single row in `rider_positions` and, when ETA is provided, updates the active order's ETA. The position is stored only while an order is `on_the_way`. Returns `{ order_id, status }` of the rider's most recently started order (or null); stop tracking when the status is no longer `on_the_way`.
 - `rider_mark_delivered(order_id, payment_method?, mpesa_code?, unpaid_reason?, save_lat?, save_lng?)` — `payment_method` is `cash` or `mpesa` for pay-on-delivery orders, null for prepaid; `unpaid_reason` when the customer couldn't pay and keeps the items (delivered-unpaid).
 - `rider_mark_returned(order_id, return_reason)` — `on_the_way` → `returned`: the customer couldn't pay or refused the items and the rider is bringing them back. Stops tracking.
+
+Rider avatar (web migration `20261123201500_rider_avatars`): `profiles.avatar_path` is the rider's profile photo. The rider updates it directly (the one direct write: `update` on their own `profiles` row is granted for `full_name`, `phone`, `avatar_path`). Photos go in the **public** Storage bucket `avatars` (2 MB max; png, jpeg, webp) under `<user_id>/...`; RLS lets a user insert, update and delete only objects whose first path segment is their own user id. The app uploads `<user_id>/avatar.jpg` and stores that path in `avatar_path`; build the display URL with Storage `publicUrl` on bucket `avatars`.
 
 Rider RPCs fail with a stable code in the Postgres error's `message` and `hint`, which the app maps to copy: `shop_suspended`, `rider_inactive`, `not_a_rider`, `not_your_order`, `already_on_the_way`, `invalid_status`, `invalid_payment`, `invalid_position`, `reason_required`, `rate_limited`. Parameter names are as written here (`order_id`, `lat`, …); `rider_shop_lookup` takes `p_shop_code`.
 
@@ -93,9 +95,13 @@ Edge functions (`track`, `track-set-location`, `admin-rider`, `eta-fallback`) be
 
 - Wrap the app in `MaterialExpressiveTheme` and opt in with `@OptIn(ExperimentalMaterial3ExpressiveApi::class)` where needed. Use expressive components where they fit (e.g. `LoadingIndicator`, `ButtonGroup`, split/large buttons, `FloatingToolbar`) and the expressive motion scheme. Do not hand-roll components that M3 Expressive provides.
 - Big tap targets and high contrast: riders use the app outdoors, one-handed, on a motorbike stop.
-- Typography: **Google Sans Flex** (variable, SIL OFL), bundled in Compose resources and set as the typography of `MaterialExpressiveTheme`. Display text and key numbers (ETA, KES amounts) use a wide width and heavy weight with full roundness (`ROND` 100); body text stays at normal width.
+- These conventions are guidelines, not a spec: UI decisions change, so update this section when they do.
+- Brand is shared with the web app (`FikaWeb/DESIGN.md`, `src/routes/layout.css`): cool road-dust greys (light: page `#fafbf8`, rows and cards `surfaceContainer` `#eceee9`, each container tier darker than the last; dark: page `#101311`, rows lighter), ink text, and one accent, murram-road red (`#b93d14` / dark `#ff7a4d`), which means **the rider**: their active delivery and primary action. Amber (`tertiary`) means money to collect; green (`FikaTheme.success`) means paid. Tokens live in `theme/Color.kt`; don't add colours outside them.
+- The Fika mark is `theme/FikaMark.kt`, ported from `FikaWeb/src/lib/assets/favicon.svg`. Use it rather than an icon in a tinted square.
+- Typography: **Allo** (variable, `ROND` axis), bundled in Compose resources and set as the typography of `MaterialExpressiveTheme`. Display text and key numbers (ETA, KES amounts) use a heavy weight with full roundness (`ROND` 100) and tabular figures; body text uses `ROND` 50.
+- Text fields: `FieldBox` (outlined, real `label`, 3:1 border) so fields read in sunlight and TalkBack names them. Give every form field an IME action.
 - English only for v1. All user-facing strings in Compose resources, not hardcoded.
-- **Icons: Phosphor** via `com.adamglin:phosphor-icons` (`PhosphorIcons`, Duotone style by default). No other icon set (no Material Symbols, Lucide, Feather or Material Icons legacy).
+- **Icons: Solar Icons** via `io.github.wolfeleo2.solaricons:*` (`SolarIcons`, BoldDuotone style by default, Bold for selected states/actions, Linear where appropriate). No other icon set (no Material Symbols, Phosphor, Lucide, Feather or Material Icons legacy).
 - **Never use middots (·) in UI copy.** Use line breaks, commas or separate text elements.
 - Money is KES, integers, formatted `KES 1,500`.
 - Times shown in Africa/Nairobi.

@@ -4,7 +4,8 @@ import kotlinx.coroutines.flow.Flow
 
 enum class ShopStatus { Pending, Active, Suspended }
 
-class Shop(val name: String, val logoUrl: String?, val status: ShopStatus, val phone: String? = null)
+/** [logoBytes] is the shop logo from the public `logos` bucket, null when there is none or it failed to load. */
+class Shop(val name: String, val logoBytes: ByteArray?, val status: ShopStatus, val phone: String? = null)
 
 sealed interface ShopLookup {
     class Found(val shop: Shop) : ShopLookup

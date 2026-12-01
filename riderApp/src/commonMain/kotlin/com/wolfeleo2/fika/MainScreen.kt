@@ -56,12 +56,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.fill.NavigationArrow
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.duotone.*
-import com.adamglin.phosphoricons.fill.*
 import com.wolfeleo2.fika.history.HistoryRoute
 import com.wolfeleo2.fika.orders.MainViewModel
 import com.wolfeleo2.fika.orders.Order
@@ -70,41 +64,49 @@ import com.wolfeleo2.fika.orders.displayName
 import com.wolfeleo2.fika.orders.endNavigationSession
 import com.wolfeleo2.fika.orders.etaMinutes
 import com.wolfeleo2.fika.tracking.rememberTrackingPermissions
-import com.wolfeleo2.fika.orders.firstName
 import com.wolfeleo2.fika.orders.initials
 import com.wolfeleo2.fika.settings.ThemeSettings
 import com.wolfeleo2.fika.theme.EmphasizedAccelerate
 import com.wolfeleo2.fika.theme.EmphasizedDecelerate
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.today.TodayRoute
-import com.wolfeleo2.solaricons.core.SolarIcon
-import com.wolfeleo2.solaricons.SolarIcons
-import com.wolfeleo2.solaricons.bold.Bill
-import com.wolfeleo2.solaricons.bold.Home
-import com.wolfeleo2.solaricons.bold.User
-import com.wolfeleo2.solaricons.boldduotone.Bill
-import com.wolfeleo2.solaricons.boldduotone.Home
-import com.wolfeleo2.solaricons.boldduotone.User
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.Bill
+import io.github.wolfeleo2.solaricons.bold.Home
+import io.github.wolfeleo2.solaricons.bold.Plane
+import io.github.wolfeleo2.solaricons.bold.User
+import io.github.wolfeleo2.solaricons.boldduotone.Bill
+import io.github.wolfeleo2.solaricons.boldduotone.Home
+import io.github.wolfeleo2.solaricons.boldduotone.User
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.bold.BillList
+import io.github.wolfeleo2.solaricons.boldduotone.BillList
+import io.github.wolfeleo2.solaricons.linear.BillList
+import io.github.wolfeleo2.solaricons.linear.Home
+import io.github.wolfeleo2.solaricons.linear.User
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 private enum class Tab(val label: StringResource, val icon: SolarIcon, val selectedIcon: SolarIcon) {
-    Today(Res.string.nav_today, SolarIcons.BoldDuotone.Home, SolarIcons.Bold.Home),
-    History(Res.string.nav_history, SolarIcons.BoldDuotone.Bill, SolarIcons.Bold.Bill),
-    Account(Res.string.nav_account, SolarIcons.BoldDuotone.User, SolarIcons.Bold.User),
+    Today(Res.string.nav_today, SolarIcons.Linear.Home, SolarIcons.Bold.Home),
+    History(Res.string.nav_history, SolarIcons.Linear.BillList, SolarIcons.Bold.BillList),
+    Account(Res.string.nav_account, SolarIcons.Linear.User, SolarIcons.Bold.User),
 }
 
 /** Space the seamless bottom nav and its fade mask occupy, so lists scroll clear of it. */
-private val NavClearance = 84.dp
+private val NavClearance = 92.dp
+
+/** Height of the fade above the nav icons. */
+private val NavFadeHeight = 32.dp
 
 /** Extra space while the active delivery chip sits above the bottom nav. */
 private val ChipClearance = 56.dp
 
 /** Signed-in shell: Today, History, and Account, with a seamless centered bottom nav. */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MainScreen(
     snackbarHostState: SnackbarHostState,
@@ -154,7 +156,7 @@ fun MainScreen(
         ) { current ->
             when (current) {
                 Tab.Today -> TodayRoute(
-                    riderName = firstName(name),
+                    shopName = shop?.name,
                     onOpenOrder = onOpenOrder,
                     contentPadding = contentPadding,
                     viewModel = todayViewModel,
@@ -238,7 +240,7 @@ private fun ActiveDeliveryChip(order: Order, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs),
         ) {
-            Icon(PhosphorIcons.Fill.NavigationArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            SolarIcon(SolarIcons.Bold.Plane, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -246,7 +248,8 @@ private fun ActiveDeliveryChip(order: Order, onClick: () -> Unit) {
 
 /**
  * Seamless centered bottom navigation with no dividing line.
- * A 24dp vertical fade mask lets scrolling content disappear cleanly into the surface whitespace.
+ * A vertical fade mask lets scrolling content disappear cleanly into the surface whitespace. The fade is eased
+ * (several stops) rather than a straight two-stop ramp, which shows a faint line where it starts.
  */
 @Composable
 private fun SeamlessBottomNav(
@@ -258,12 +261,20 @@ private fun SeamlessBottomNav(
 ) {
     val surface = MaterialTheme.colorScheme.surface
     Column(modifier.fillMaxWidth()) {
-        // Subtle gradient mask instead of a hairline border
+        // Eased gradient mask instead of a hairline border
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(24.dp)
-                .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
+                .height(NavFadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        0f to surface.copy(alpha = 0f),
+                        0.25f to surface.copy(alpha = 0.08f),
+                        0.5f to surface.copy(alpha = 0.35f),
+                        0.75f to surface.copy(alpha = 0.75f),
+                        1f to surface,
+                    ),
+                ),
         )
         Row(
             modifier = Modifier

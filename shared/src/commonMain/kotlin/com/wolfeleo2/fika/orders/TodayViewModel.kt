@@ -15,9 +15,10 @@ data class TodayUiState(
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val offline: Boolean = false,
-    val greeting: Greeting = Greeting.Morning,
     val orders: List<Order> = emptyList(),
     val closedToday: List<ClosedOrder> = emptyList(),
+    /** False until today's closed orders have loaded once, so an empty [closedToday] isn't read as "none". */
+    val closedKnown: Boolean = false,
     val tracking: Boolean = false,
     val locationPermission: Boolean = true,
 ) {
@@ -35,7 +36,7 @@ class TodayViewModel(
     private val clock: Clock,
     private val tracker: LocationTracker,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(TodayUiState(greeting = greetingFor(clock.now())))
+    private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
     private var loadJob: Job? = null
 
@@ -72,9 +73,9 @@ class TodayViewModel(
                     refreshing = false,
                     // Keep showing the last good data when offline.
                     offline = open.isFailure,
-                    greeting = greetingFor(now),
                     orders = open.getOrNull() ?: s.orders,
                     closedToday = closed.getOrNull() ?: s.closedToday,
+                    closedKnown = s.closedKnown || closed.isSuccess,
                 )
             }
         }

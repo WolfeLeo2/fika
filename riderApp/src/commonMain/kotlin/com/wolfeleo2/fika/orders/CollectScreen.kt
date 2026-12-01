@@ -58,18 +58,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.duotone.CheckCircle
-import com.adamglin.phosphoricons.duotone.DeviceMobile
-import com.adamglin.phosphoricons.duotone.Money
-import com.adamglin.phosphoricons.duotone.Phone
-import com.adamglin.phosphoricons.duotone.XCircle
-import com.adamglin.phosphoricons.regular.CaretLeft
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.AltArrowLeft
+import io.github.wolfeleo2.solaricons.boldduotone.Banknote
+import io.github.wolfeleo2.solaricons.boldduotone.CheckCircle
+import io.github.wolfeleo2.solaricons.boldduotone.Phone
+import io.github.wolfeleo2.solaricons.boldduotone.Smartphone
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.auth.FieldBox
 import com.wolfeleo2.fika.theme.FikaTheme
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.linear.AltArrowLeft
+import io.github.wolfeleo2.solaricons.linear.Banknote
+import io.github.wolfeleo2.solaricons.linear.Smartphone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -142,10 +143,10 @@ fun CollectScreen(
                         onClick = onClose,
                         modifier = Modifier.size(48.dp),
                     ) {
-                        Icon(
-                            PhosphorIcons.Regular.CaretLeft,
+                        SolarIcon(
+                            SolarIcons.Linear.AltArrowLeft,
                             contentDescription = stringResource(Res.string.close),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            primaryColor = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 },
@@ -244,7 +245,7 @@ private fun AmountCard(order: Order) {
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = formatKes(amount).removePrefix("KES "),
-                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum, zero"),
                     color = scheme.tertiary,
                 )
             }
@@ -284,10 +285,10 @@ private fun PrepaidCard(order: Order) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    PhosphorIcons.Duotone.CheckCircle,
+                SolarIcon(
+                    SolarIcons.BoldDuotone.CheckCircle,
                     contentDescription = null,
-                    tint = FikaTheme.success.onSuccessContainer,
+                    primaryColor = FikaTheme.success.onSuccessContainer,
                     modifier = Modifier.size(24.dp),
                 )
                 Text(
@@ -347,7 +348,7 @@ private fun MethodPicker(
                     .weight(1f)
                     .height(ButtonDefaults.MediumContainerHeight),
             ) {
-                Icon(PhosphorIcons.Duotone.DeviceMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                SolarIcon(SolarIcons.Linear.Smartphone, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(Res.string.pay_mpesa),
@@ -362,7 +363,7 @@ private fun MethodPicker(
                     .weight(1f)
                     .height(ButtonDefaults.MediumContainerHeight),
             ) {
-                Icon(PhosphorIcons.Duotone.Money, contentDescription = null, modifier = Modifier.size(18.dp))
+                SolarIcon(SolarIcons.Linear.Banknote, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(Res.string.pay_cash),
@@ -400,6 +401,7 @@ private fun MethodPicker(
                                     text = till,
                                     style = MaterialTheme.typography.headlineMedium.copy(
                                         fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum, zero",
                                         letterSpacing = 2.sp,
                                     ),
                                     color = scheme.primary,
@@ -433,14 +435,10 @@ private fun MethodPicker(
                         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = stringResource(Res.string.mpesa_code_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = scheme.onSurfaceVariant,
-                            )
                             FieldBox(
                                 value = state.mpesaCode,
                                 onValueChange = onCodeChange,
+                                label = stringResource(Res.string.mpesa_code_label),
                                 keyboardOptions = KeyboardOptions(
                                     capitalization = KeyboardCapitalization.Characters,
                                     keyboardType = KeyboardType.Ascii,
@@ -478,10 +476,10 @@ private fun MethodPicker(
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(
-                            PhosphorIcons.Duotone.Money,
+                        SolarIcon(
+                            SolarIcons.BoldDuotone.Banknote,
                             contentDescription = null,
-                            tint = scheme.onTertiaryContainer,
+                            primaryColor = scheme.onTertiaryContainer,
                             modifier = Modifier.size(24.dp).padding(top = 2.dp),
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -608,10 +606,10 @@ private fun ProblemSheet(
                 stringResource(if (prepaid) Res.string.action_didnt_take else Res.string.action_cant_pay),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             )
-            Text(stringResource(Res.string.sheet_reason_label), style = MaterialTheme.typography.labelLarge)
             FieldBox(
                 value = reason,
                 onValueChange = { reason = it.take(280) },
+                label = stringResource(Res.string.sheet_reason_label),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 textStyle = MaterialTheme.typography.titleMedium,
             )
@@ -639,7 +637,7 @@ private fun ProblemSheet(
                     .fillMaxWidth()
                     .height(medium),
             ) {
-                Icon(PhosphorIcons.Duotone.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                SolarIcon(SolarIcons.BoldDuotone.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.sheet_call_shop), style = ButtonDefaults.textStyleFor(medium))
             }

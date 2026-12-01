@@ -36,7 +36,9 @@ import kotlin.random.Random
 import kotlin.time.Instant
 
 @Serializable
-private class CustomerDto(val name: String? = null, val phone: String? = null, val landmark: String? = null)
+private class CustomerDto(val name: String? = null, val phone: String? = null, val landmark: String? = null,
+    @SerialName("place_name") val placeName: String? = null,
+)
 
 @Serializable
 private class OrderDto(
@@ -51,6 +53,7 @@ private class OrderDto(
     @SerialName("dest_lng") val destLng: Double? = null,
     @SerialName("rider_notes") val riderNotes: String? = null,
     val landmark: String? = null,
+    @SerialName("place_name") val placeName: String? = null,
     @SerialName("eta_seconds") val etaSeconds: Int? = null,
     @SerialName("distance_m") val distanceM: Int? = null,
     val customers: CustomerDto? = null,
@@ -62,6 +65,7 @@ private class ClosedDto(
     val status: String,
     @SerialName("customer_first_name") val customerFirstName: String? = null,
     val landmark: String? = null,
+    @SerialName("place_name") val placeName: String? = null,
     @SerialName("payment_mode") val paymentMode: String,
     @SerialName("payment_status") val paymentStatus: String,
     @SerialName("payment_method") val paymentMethod: String? = null,
@@ -89,8 +93,8 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
         supabase.from("orders")
             .select(
                 Columns.raw(
-                    "id, code, status, items, payment_mode, payment_status, amount_kes, dest_lat, dest_lng, rider_notes, landmark, " +
-                        "eta_seconds, distance_m, customers(name, phone, landmark)",
+                    "id, code, status, items, payment_mode, payment_status, amount_kes, dest_lat, dest_lng, rider_notes, landmark, place_name, " +
+                        "eta_seconds, distance_m, customers(name, phone, landmark, place_name)",
                 ),
             ) {
                 filter { isIn("status", OPEN) }
@@ -114,13 +118,14 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
                     riderNotes = it.riderNotes,
                     etaSeconds = it.etaSeconds,
                     distanceM = it.distanceM,
+                    placeName = it.placeName ?: it.customers?.placeName,
                 )
             }
     }
 
     override suspend fun closedSince(since: Instant, until: Instant?): Result<List<ClosedOrder>> = result {
         supabase.from("rider_history")
-            .select(Columns.raw("id, status, customer_first_name, landmark, payment_mode, payment_status, payment_method, amount_kes")) {
+            .select(Columns.raw("id, status, customer_first_name, landmark, place_name, payment_mode, payment_status, payment_method, amount_kes")) {
                 filter {
                     isIn("status", CLOSED)
                     gte("closed_at", since.toString())
@@ -136,6 +141,7 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
                     status = status,
                     customerFirstName = it.customerFirstName,
                     landmark = it.landmark,
+                    placeName = it.placeName,
                     outcome = when {
                         status == OrderStatus.Returned -> PaymentOutcome.Returned
                         it.paymentMode == "prepaid" -> PaymentOutcome.PaidUpfront

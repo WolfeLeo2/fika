@@ -1,11 +1,12 @@
 <resources>
-    <string name="sign_in_eyebrow">FIKA RIDER</string>
+    <string name="brand_name">Fika Rider</string>
+    <string name="pin_a11y_empty">6-digit PIN, empty</string>
+    <string name="pin_a11y_progress">6-digit PIN, %1$d of %2$d entered</string>
     <string name="sign_in_title">Ready to ride?</string>
     <string name="sign_in_subtitle">Use the credentials your shop gave you.</string>
     <string name="shop_code_label">Shop code</string>
     <string name="phone_label">Phone number</string>
-    <string name="phone_prefix">+254</string>
-    <string name="phone_placeholder">712 345 678</string>
+    <string name="phone_placeholder">0712 345 678</string>
     <string name="pin_label">6-digit PIN</string>
     <string name="sign_in_button">Sign in</string>
     <string name="change_shop">Change shop</string>
@@ -31,15 +32,13 @@
     <string name="nav_account">Account</string>
 
     <!-- Today screen -->
-    <string name="greeting_morning">Good morning</string>
-    <string name="greeting_afternoon">Good afternoon</string>
-    <string name="greeting_evening">Good evening</string>
-    <string name="greeting_with_name">%1$s, %2$s</string>
     <string name="today_to_collect">%1$s to collect</string>
     <string name="today_up_next_count">%1$d up next</string>
     <string name="today_delivered_count">%1$d delivered today</string>
     <string name="today_cash_in_hand">%1$s cash in hand</string>
     <string name="today_empty_title">No deliveries yet</string>
+    <string name="today_nothing_now">Nothing to deliver right now</string>
+    <string name="today_load_failed">Couldn\'t load your deliveries.</string>
     <string name="today_caught_up">All caught up</string>
     <string name="today_empty_hint">New deliveries will show up here.</string>
     <string name="queue_at_shop">Order %1$s, at shop</string>
@@ -63,7 +62,9 @@
     <string name="history_empty_title">No deliveries yet</string>
     <string name="history_empty_hint">Completed stops for today will show up here.</string>
     <string name="history_period_today">Today</string>
-    <string name="history_period_week">7 days</string>
+    <string name="history_period_yesterday">Yesterday</string>
+    <string name="history_period_week">This week</string>
+    <string name="history_period_month">This month</string>
     <string name="history_period_custom">Custom</string>
     <string name="history_custom_title">Custom time frame</string>
     <string name="history_custom_apply">Apply timeframe</string>
@@ -144,6 +145,15 @@
     <string name="nav_arrived_title">You've arrived</string>
     <string name="nav_rerouting">Rerouting</string>
     <string name="nav_starting">Finding your route</string>
+    <string name="nav_error_title">Navigation couldn't start</string>
+    <string name="nav_error_no_key">In-app navigation isn't set up in this version of the app.</string>
+    <string name="nav_error_no_permission">Allow location access in Settings so we can find where you are.</string>
+    <string name="nav_error_terms">In-app navigation needs you to accept Google's navigation terms.</string>
+    <string name="nav_error_no_gps">We can't find your location yet. Move somewhere with a clear view of the sky.</string>
+    <string name="nav_error_offline">There's no connection right now. Check your data and try again.</string>
+    <string name="nav_error_no_route">We couldn't find a route to this address.</string>
+    <string name="nav_error_generic">Something went wrong starting navigation.</string>
+    <string name="nav_error_retry">Try again</string>
     <string name="nav_destination">Destination</string>
     <string name="nav_continue">Continue</string>
     <string name="nav_show_steps">Show all steps</string>

@@ -144,4 +144,18 @@ class TodayViewModelTest {
         vm.onResume()
         assertFalse(vm.state.value.locationPermission)
     }
+
+    @Test
+    fun failedHistoryLoadIsNotReadAsNoDeliveries() {
+        val repo = FakeOrders().apply { closed = Result.failure(Exception("boom")) }
+        val vm = TodayViewModel(repo, clock, tracker)
+        vm.onResume()
+        assertFalse(vm.state.value.closedKnown)
+        repo.closed = Result.success(emptyList())
+        vm.onResume()
+        assertTrue(vm.state.value.closedKnown)
+        repo.closed = Result.failure(Exception("boom"))
+        vm.onResume()
+        assertTrue(vm.state.value.closedKnown, "an earlier good load stays known")
+    }
 }

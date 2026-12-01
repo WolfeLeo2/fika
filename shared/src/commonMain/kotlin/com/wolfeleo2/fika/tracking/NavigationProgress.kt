@@ -23,9 +23,9 @@ class NavGuidance(val step: NavStep, val distanceToStepMeters: Int?, val upcomin
 }
 
 /**
- * The in-app navigation screen writes the remaining trip, and the turn feed writes the guidance. The tracking
- * service reads the trip for each ping (`eta_seconds`, `distance_m`). Both are null whenever no navigation
- * session is running.
+ * The active navigation session writes the remaining trip (kept alive until the delivery ends, even when
+ * leaving the navigation screen), and the turn feed writes guidance while the navigation screen is open.
+ * [LocationService] reads [remaining] for each ping (`eta_seconds`, `distance_m`).
  */
 class NavigationProgress {
     val remaining = MutableStateFlow<RemainingTrip?>(null)

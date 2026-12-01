@@ -22,3 +22,8 @@ node_modules/
 .tokensave/
 .claude/.headroom_wrap_marker.json
 .claude/settings.local.json
+
+# Personal ScreenBench mockups and MCP config
+.mcp.json
+design/
+design-bento/

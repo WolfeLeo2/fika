@@ -3,6 +3,7 @@ package com.wolfeleo2.fika.orders
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +26,7 @@ import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.Waypoint
+import com.wolfeleo2.fika.tracking.NavigationProgress
 
 /** The key the manifest placeholder fills in from local.properties (`maps.apiKey`). Blank means not set up. */
 private const val API_KEY_META = "com.google.android.geo.API_KEY"
@@ -39,6 +41,24 @@ private const val UPCOMING_STEPS = 15
 /** Declared in the app module's manifest; the SDK binds to it by name. */
 private const val NAV_INFO_SERVICE = "com.wolfeleo2.fika.NavInfoService"
 
+private const val TAG = "FikaNav"
+
+private fun routeReason(status: Navigator.RouteStatus): NavUnavailableReason = when (status.name) {
+    "LOCATION_UNAVAILABLE", "LOCATION_DISABLED" -> NavUnavailableReason.NoGpsFix
+    "NETWORK_ERROR" -> NavUnavailableReason.Offline
+    "NO_ROUTE_FOUND" -> NavUnavailableReason.NoRoute
+    else -> NavUnavailableReason.Failed("route status ${status.name}")
+}
+
+private fun navigatorReason(code: Int): NavUnavailableReason = when (code) {
+    NavigationApi.ErrorCode.TERMS_NOT_ACCEPTED -> NavUnavailableReason.TermsDeclined
+    NavigationApi.ErrorCode.NETWORK_ERROR -> NavUnavailableReason.Offline
+    NavigationApi.ErrorCode.LOCATION_PERMISSION_MISSING -> NavUnavailableReason.NoPermission
+    NavigationApi.ErrorCode.NOT_AUTHORIZED ->
+        NavUnavailableReason.Failed("NOT_AUTHORIZED: key not allowed for the Navigation SDK (enable it, billing, package and SHA-1)")
+    else -> NavUnavailableReason.Failed("navigator error code $code")
+}
+
 actual fun endNavigationSession() = NavigationSession.end()
 
 @Composable
@@ -48,21 +68,28 @@ actual fun InAppNavigationView(
     title: String,
     darkTheme: Boolean,
     overviewRequest: Int,
-    onRemaining: (seconds: Int, meters: Int) -> Unit,
+    progress: NavigationProgress,
     onArrived: () -> Unit,
-    onUnavailable: () -> Unit,
+    onUnavailable: (NavUnavailableReason) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val remaining by rememberUpdatedState(onRemaining)
     val arrived by rememberUpdatedState(onArrived)
     val unavailable by rememberUpdatedState(onUnavailable)
 
-    val canRun = activity != null && hasMapsKey(context) && hasLocation(context)
-    if (!canRun) {
-        LaunchedEffect(Unit) { unavailable() }
+    val blocked = when {
+        activity == null -> NavUnavailableReason.Failed("no activity")
+        !hasMapsKey(context) -> NavUnavailableReason.NoKey
+        !hasLocation(context) -> NavUnavailableReason.NoPermission
+        else -> null
+    }
+    if (blocked != null) {
+        LaunchedEffect(Unit) {
+            Log.w(TAG, "In-app navigation unavailable: ${blocked.detail}")
+            unavailable(blocked)
+        }
         return
     }
 
@@ -111,20 +138,21 @@ actual fun InAppNavigationView(
     // is a billed destination. Leaving the screen only detaches the listeners; the session ends with the delivery.
     DisposableEffect(navView) {
         var disposed = false
-        fun fallBack() { if (!disposed) unavailable() }
+        fun fallBack(reason: NavUnavailableReason) {
+            if (disposed) return
+            Log.w(TAG, "In-app navigation unavailable: ${reason.detail}")
+            unavailable(reason)
+        }
         val key = NavigationSession.keyFor(destLat, destLng)
 
         val arrival = Navigator.ArrivalListener { event -> if (event.isFinalDestination && !disposed) arrived() }
-        val progress = Navigator.RemainingTimeOrDistanceChangedListener {
-            NavigationSession.navigator?.currentTimeAndDistance?.let { remaining(it.seconds, it.meters) }
-        }
 
         fun attach(nav: Navigator) {
             NavigationSession.navigator = nav
+            NavigationSession.attachRemaining(nav, progress, REPORT_EVERY_SECONDS, REPORT_EVERY_METERS)
             navView.getMapAsync { map ->
                 if (disposed) return@getMapAsync
                 map.uiSettings.isCompassEnabled = false
-                nav.addRemainingTimeOrDistanceChangedListener(REPORT_EVERY_SECONDS, REPORT_EVERY_METERS, progress)
                 nav.addArrivalListener(arrival)
                 // Feeds NavInfoService with the next maneuver, road name and distance for the app's own banner.
                 nav.registerServiceForNavUpdates(
@@ -135,8 +163,9 @@ actual fun InAppNavigationView(
                 if (NavigationSession.destinationKey == key && nav.isGuidanceRunning) {
                     // Already navigating here: no new route, just show it again on this view.
                     nav.startGuidance()
-                    nav.currentTimeAndDistance?.let { remaining(it.seconds, it.meters) }
+                    NavigationSession.syncRemaining(nav)
                 } else {
+                    NavigationSession.clearRemaining()
                     val destination = Waypoint.builder().setLatLng(destLat, destLng).setTitle(title).build()
                     nav.setDestination(destination).setOnResultListener(
                         ListenableResultFuture.OnResultListener<Navigator.RouteStatus> { status ->
@@ -144,9 +173,9 @@ actual fun InAppNavigationView(
                             if (status == Navigator.RouteStatus.OK) {
                                 NavigationSession.destinationKey = key
                                 nav.startGuidance()
-                                nav.currentTimeAndDistance?.let { remaining(it.seconds, it.meters) }
+                                NavigationSession.syncRemaining(nav)
                             } else {
-                                fallBack()
+                                fallBack(routeReason(status))
                             }
                         },
                     )
@@ -158,24 +187,23 @@ actual fun InAppNavigationView(
         if (existing != null) {
             attach(existing)
         } else {
-            // Terms are shown once per install and only if not yet accepted. Declining falls back to Google Maps.
+            // Terms are shown once per install and only if not yet accepted. Declining shows the unavailable screen.
             NavigationApi.showTermsAndConditionsDialog(activity!!, appName(context)) { accepted ->
                 if (disposed) return@showTermsAndConditionsDialog
-                if (!accepted) return@showTermsAndConditionsDialog fallBack()
+                if (!accepted) return@showTermsAndConditionsDialog fallBack(NavUnavailableReason.TermsDeclined)
                 NavigationApi.getNavigator(activity, object : NavigationApi.NavigatorListener {
                     override fun onNavigatorReady(ready: Navigator) {
                         // Even if the screen is already gone, keep the navigator so the next visit reuses it.
                         if (disposed) NavigationSession.navigator = ready else attach(ready)
                     }
 
-                    override fun onError(errorCode: Int) = fallBack()
+                    override fun onError(errorCode: Int) = fallBack(navigatorReason(errorCode))
                 })
             }
         }
         onDispose {
             disposed = true
             NavigationSession.navigator?.run {
-                removeRemainingTimeOrDistanceChangedListener(progress)
                 removeArrivalListener(arrival)
                 unregisterServiceForNavUpdates()
             }

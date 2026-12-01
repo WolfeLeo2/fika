@@ -20,7 +20,9 @@ import kotlinx.datetime.toLocalDateTime
 
 sealed interface HistoryPeriod {
     data object Today : HistoryPeriod
+    data object Yesterday : HistoryPeriod
     data object Week : HistoryPeriod
+    data object Month : HistoryPeriod
     data class DateRange(val fromDate: LocalDate, val toDate: LocalDate) : HistoryPeriod
 }
 
@@ -93,7 +95,13 @@ class HistoryViewModel(
         todayStart: Instant,
     ): Result<List<ClosedOrder>> = when (period) {
         HistoryPeriod.Today -> repo.closedSince(todayStart)
+        HistoryPeriod.Yesterday -> repo.closedSince(since = todayStart - 1.days, until = todayStart)
         HistoryPeriod.Week -> repo.closedSince(todayStart - 6.days)
+        HistoryPeriod.Month -> {
+            val today = todayStart.toLocalDateTime(NairobiTime).date
+            val monthStart = LocalDate(today.year, today.month, 1).atStartOfDayIn(NairobiTime)
+            repo.closedSince(monthStart)
+        }
         is HistoryPeriod.DateRange -> repo.closedSince(
             since = period.fromDate.atStartOfDayIn(NairobiTime),
             until = period.toDate.plus(1, DateTimeUnit.DAY).atStartOfDayIn(NairobiTime),

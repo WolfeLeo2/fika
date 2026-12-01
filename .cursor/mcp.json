@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "screenbench": {
+      "command": "/opt/homebrew/bin/screenbench",
+      "args": [
+        "mcp",
+        "--dir",
+        "./design"
+      ],
+      "env": {
+        "PATH": "/opt/homebrew/Cellar/node/26.10.0_1/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+      }
+    }
+  }
+}

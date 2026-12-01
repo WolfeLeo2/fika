@@ -41,13 +41,5 @@ class FormatTest {
         // 22:30 UTC on 11 Nov is already 01:30 on 12 Nov in Nairobi (UTC+3).
         val now = Instant.parse("2026-11-11T22:30:00Z")
         assertEquals(Instant.parse("2026-11-11T21:00:00Z"), startOfTodayNairobi(now))
-        assertEquals(Greeting.Morning, greetingFor(now))
-    }
-
-    @Test fun greetingByNairobiHour() {
-        assertEquals(Greeting.Morning, greetingFor(Instant.parse("2026-11-12T08:59:00Z"))) // 11:59
-        assertEquals(Greeting.Afternoon, greetingFor(Instant.parse("2026-11-12T09:00:00Z"))) // 12:00
-        assertEquals(Greeting.Afternoon, greetingFor(Instant.parse("2026-11-12T13:59:00Z"))) // 16:59
-        assertEquals(Greeting.Evening, greetingFor(Instant.parse("2026-11-12T14:00:00Z"))) // 17:00
     }
 }

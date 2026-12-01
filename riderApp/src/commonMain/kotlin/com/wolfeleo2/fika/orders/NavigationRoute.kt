@@ -38,6 +38,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +48,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,21 +73,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.bold.ArrowsClockwise
-import com.adamglin.phosphoricons.bold.FlagCheckered
-import com.adamglin.phosphoricons.bold.NavigationArrow
-import com.adamglin.phosphoricons.duotone.MapPin
-import com.adamglin.phosphoricons.duotone.MapTrifold
-import com.adamglin.phosphoricons.duotone.Package
-import com.adamglin.phosphoricons.duotone.Phone
-import com.adamglin.phosphoricons.regular.ArrowSquareOut
-import com.adamglin.phosphoricons.regular.CaretDown
-import com.adamglin.phosphoricons.regular.CaretLeft
-import com.adamglin.phosphoricons.regular.CaretUp
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.AltArrowDown
+import io.github.wolfeleo2.solaricons.bold.AltArrowLeft
+import io.github.wolfeleo2.solaricons.bold.AltArrowUp
+import io.github.wolfeleo2.solaricons.bold.Export
+import io.github.wolfeleo2.solaricons.bold.Flag
+import io.github.wolfeleo2.solaricons.bold.Plane
+import io.github.wolfeleo2.solaricons.bold.Restart
+import io.github.wolfeleo2.solaricons.boldduotone.Box
+import io.github.wolfeleo2.solaricons.boldduotone.Map
+import io.github.wolfeleo2.solaricons.boldduotone.MapPoint
+import io.github.wolfeleo2.solaricons.boldduotone.Phone
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.theme.rememberDarkTheme
 import com.wolfeleo2.fika.tracking.NavGuidance
@@ -92,6 +93,14 @@ import com.wolfeleo2.fika.tracking.NavigationProgress
 import com.wolfeleo2.fika.tracking.RemainingTrip
 import com.wolfeleo2.fika.tracking.TurnKind
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.bold.Box
+import io.github.wolfeleo2.solaricons.linear.AltArrowDown
+import io.github.wolfeleo2.solaricons.linear.AltArrowLeft
+import io.github.wolfeleo2.solaricons.linear.AltArrowUp
+import io.github.wolfeleo2.solaricons.linear.Export
+import io.github.wolfeleo2.solaricons.linear.Map
+import io.github.wolfeleo2.solaricons.linear.MapPoint
+import io.github.wolfeleo2.solaricons.linear.Phone
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -116,7 +125,8 @@ private val PeekHeight = 84.dp
  * - Bottom sheet, expanded: the order (where, notes, items, payment), call, Google Maps, and Delivered.
  *   It opens by itself on arrival, since that is when those are needed.
  *
- * When in-app navigation can't run, it opens Google Maps instead and returns to the order.
+ * When in-app navigation can't run, the map area says why, with Try again and Open in Google Maps.
+ * It never leaves the screen on its own.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -124,17 +134,15 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
     val viewModel: OrderDetailViewModel = koinViewModel(key = "order-$orderId", parameters = { parametersOf(orderId) })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress = koinInject<NavigationProgress>()
+    val trip by progress.remaining.collectAsStateWithLifecycle()
     val guidance by progress.guidance.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
     val order = state.order
 
-    // The tracking service and the banner read these; they must not outlive the navigation session.
+    // The turn feed unregisters when leaving this screen; remaining stays alive on NavigationSession for pings.
     DisposableEffect(Unit) {
-        onDispose {
-            progress.remaining.value = null
-            progress.guidance.value = null
-        }
+        onDispose { progress.guidance.value = null }
     }
     LaunchedEffect(state.gone) {
         if (state.gone != null) {
@@ -144,12 +152,13 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
     }
     LaunchedEffect(order?.hasDestination) { if (order != null && !order.hasDestination) onBack() }
 
-    var trip by remember { mutableStateOf<RemainingTrip?>(null) }
     var arrived by remember { mutableStateOf(false) }
     var bannerPx by remember { mutableIntStateOf(0) }
     var bannerSlim by rememberSaveable { mutableStateOf(false) }
     var stepsOpen by rememberSaveable { mutableStateOf(false) }
     var overviewRequest by remember { mutableIntStateOf(0) }
+    var unavailable by remember { mutableStateOf<NavUnavailableReason?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     val darkTheme = rememberDarkTheme()
 
     val sheet = rememberBottomSheetState(
@@ -211,27 +220,40 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
                 if (order == null || !order.hasDestination) {
                     LoadingIndicator()
                 } else {
-                    InAppNavigationView(
-                        destLat = order.destLat!!,
-                        destLng = order.destLng!!,
-                        title = displayName(order.customerName),
-                        darkTheme = darkTheme,
-                        overviewRequest = overviewRequest,
-                        onRemaining = { seconds, meters -> RemainingTrip(seconds, meters).also { trip = it; progress.remaining.value = it } },
-                        onArrived = { arrived = true },
-                        onUnavailable = {
-                            uriHandler.openUri("google.navigation:q=${order.destLat},${order.destLng}")
-                            onBack()
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    if (!arrived) {
+                    val reason = unavailable
+                    if (reason != null) {
+                        NavUnavailablePanel(
+                            reason = reason,
+                            onRetry = {
+                                unavailable = null
+                                attempt++
+                            },
+                            onOpenGoogleMaps = { uriHandler.openUri("google.navigation:q=${order.destLat},${order.destLng}") },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        // A new key rebuilds the view, which asks the SDK again; that is what Try again does.
+                        key(attempt) {
+                            InAppNavigationView(
+                                destLat = order.destLat!!,
+                                destLng = order.destLng!!,
+                                title = displayName(order.customerName),
+                                darkTheme = darkTheme,
+                                overviewRequest = overviewRequest,
+                                progress = progress,
+                                onArrived = { arrived = true },
+                                onUnavailable = { unavailable = it },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    if (!arrived && reason == null) {
                         // Zooms out to the whole route; the SDK's own recenter button brings the camera back.
                         FilledTonalIconButton(
                             onClick = { overviewRequest++ },
                             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(48.dp),
                         ) {
-                            Icon(PhosphorIcons.Duotone.MapTrifold, stringResource(Res.string.nav_route_overview), Modifier.size(24.dp))
+                            SolarIcon(SolarIcons.Linear.Map, stringResource(Res.string.nav_route_overview), Modifier.size(24.dp))
                         }
                     }
                 }
@@ -280,10 +302,10 @@ private fun TurnBanner(
 ) {
     val deliveringTo = stringResource(Res.string.active_delivery, fallbackName)
     val icon = when {
-        arrived -> PhosphorIcons.Bold.FlagCheckered
-        guidance?.rerouting == true -> PhosphorIcons.Bold.ArrowsClockwise
+        arrived -> SolarIcons.Bold.Flag
+        guidance?.rerouting == true -> SolarIcons.Bold.Restart
         guidance != null -> guidance.step.turn.icon()
-        else -> PhosphorIcons.Bold.NavigationArrow
+        else -> SolarIcons.Bold.Plane
     }
     // "0 m" says nothing; show a distance only when there is one to act on.
     val distance = if (arrived || guidance == null || guidance.rerouting) null
@@ -309,7 +331,7 @@ private fun TurnBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (slim) 12.dp else 16.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(if (slim) 28.dp else 40.dp), tint = BannerText)
+            SolarIcon(icon, contentDescription = null, modifier = Modifier.size(if (slim) 28.dp else 40.dp), primaryColor = BannerText)
             if (slim) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     distance?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = BannerText, maxLines = 1) }
@@ -327,7 +349,7 @@ private fun TurnBanner(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(stringResource(Res.string.nav_then), style = MaterialTheme.typography.labelLarge, color = BannerMuted)
-                        Icon(it.turn.icon(), contentDescription = null, modifier = Modifier.size(20.dp), tint = BannerText)
+                        SolarIcon(it.turn.icon(), contentDescription = null, modifier = Modifier.size(20.dp), primaryColor = BannerText)
                     }
                 }
             }
@@ -359,7 +381,7 @@ private fun StepsList(guidance: NavGuidance, deliveringTo: String) {
     ) {
         itemsIndexed(rows) { index, (step, meters) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Icon(step.turn.icon(), contentDescription = null, modifier = Modifier.size(28.dp), tint = BannerText)
+                SolarIcon(step.turn.icon(), contentDescription = null, modifier = Modifier.size(28.dp), primaryColor = BannerText)
                 Text(
                     text = step.road ?: stringResource(if (step.turn == TurnKind.Arrive) Res.string.nav_destination else Res.string.nav_continue),
                     style = MaterialTheme.typography.titleMedium,
@@ -419,14 +441,14 @@ private fun TripSheet(
         // Collapsed header
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(PhosphorIcons.Regular.CaretLeft, stringResource(Res.string.back), Modifier.size(24.dp))
+                SolarIcon(SolarIcons.Linear.AltArrowLeft, stringResource(Res.string.back), Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 when {
                     arrived -> Text(stringResource(Res.string.nav_arrived_title), style = MaterialTheme.typography.headlineSmall, color = scheme.primary)
                     trip != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${etaMinutes(trip.seconds)} ${stringResource(Res.string.eta_minutes_unit)}", style = MaterialTheme.typography.headlineSmall)
-                        Icon(PhosphorIcons.Duotone.Package, contentDescription = null, modifier = Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+                        SolarIcon(SolarIcons.Bold.Box, contentDescription = null, modifier = Modifier.size(20.dp), primaryColor = scheme.onSurfaceVariant)
                         Text(formatDistance(trip.meters), style = MaterialTheme.typography.headlineSmall)
                     }
                     else -> Text(stringResource(Res.string.nav_starting), style = MaterialTheme.typography.titleMedium)
@@ -441,8 +463,8 @@ private fun TripSheet(
                 )
             }
             IconButton(onClick = onToggle, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    if (expanded) PhosphorIcons.Regular.CaretDown else PhosphorIcons.Regular.CaretUp,
+                SolarIcon(
+                    if (expanded) SolarIcons.Linear.AltArrowDown else SolarIcons.Linear.AltArrowUp,
                     stringResource(if (expanded) Res.string.nav_hide_details else Res.string.nav_show_details),
                     Modifier.size(24.dp),
                 )
@@ -459,9 +481,9 @@ private fun TripSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(firstName, style = MaterialTheme.typography.titleLarge)
-                order.landmark?.takeIf { it.isNotBlank() }?.let {
+                order.where?.let {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(PhosphorIcons.Duotone.MapPin, contentDescription = null, modifier = Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+                        SolarIcon(SolarIcons.Linear.MapPoint, contentDescription = null, modifier = Modifier.size(20.dp), primaryColor = scheme.onSurfaceVariant)
                         Text(it, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                     }
                 }
@@ -499,7 +521,7 @@ private fun TripSheet(
                     shapes = ButtonDefaults.shapesFor(medium),
                     modifier = Modifier.weight(1f).heightIn(min = medium),
                 ) {
-                    Icon(PhosphorIcons.Duotone.Phone, contentDescription = null, modifier = Modifier.size(20.dp))
+                    SolarIcon(SolarIcons.Linear.Phone, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(stringResource(Res.string.action_call_short), Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(medium))
                 }
                 FilledTonalButton(
@@ -507,7 +529,7 @@ private fun TripSheet(
                     shapes = ButtonDefaults.shapesFor(medium),
                     modifier = Modifier.weight(1f).heightIn(min = medium),
                 ) {
-                    Icon(PhosphorIcons.Regular.ArrowSquareOut, contentDescription = null, modifier = Modifier.size(20.dp))
+                    SolarIcon(SolarIcons.Linear.Export, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(stringResource(Res.string.action_google_maps), Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(medium))
                 }
             }
@@ -518,6 +540,68 @@ private fun TripSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = FikaTheme.success.success, contentColor = FikaTheme.success.onSuccess),
                 modifier = Modifier.fillMaxWidth().heightIn(min = medium),
             ) { Text(stringResource(Res.string.action_delivered), style = ButtonDefaults.textStyleFor(medium)) }
+        }
+    }
+}
+
+/** Shown in the map area when in-app navigation can't run: the reason in plain words and two ways forward. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NavUnavailablePanel(
+    reason: NavUnavailableReason,
+    onRetry: () -> Unit,
+    onOpenGoogleMaps: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val message = stringResource(
+        when (reason) {
+            NavUnavailableReason.NoKey -> Res.string.nav_error_no_key
+            NavUnavailableReason.NoPermission -> Res.string.nav_error_no_permission
+            NavUnavailableReason.TermsDeclined -> Res.string.nav_error_terms
+            NavUnavailableReason.NoGpsFix -> Res.string.nav_error_no_gps
+            NavUnavailableReason.Offline -> Res.string.nav_error_offline
+            NavUnavailableReason.NoRoute -> Res.string.nav_error_no_route
+            else -> Res.string.nav_error_generic
+        },
+    )
+    val medium = ButtonDefaults.MediumContainerHeight
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .verticalScroll(rememberScrollState())
+            .padding(FikaTheme.spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.md, Alignment.CenterVertically),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+            SolarIcon(SolarIcons.BoldDuotone.Map, null, Modifier.size(48.dp))
+        }
+        Text(
+            text = stringResource(Res.string.nav_error_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = onRetry,
+            shapes = ButtonDefaults.shapesFor(medium),
+            modifier = Modifier.fillMaxWidth().heightIn(min = medium),
+        ) {
+            SolarIcon(SolarIcons.Bold.Restart, null, Modifier.size(ButtonDefaults.iconSizeFor(medium)))
+            Text(stringResource(Res.string.nav_error_retry), Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(medium))
+        }
+        FilledTonalButton(
+            onClick = onOpenGoogleMaps,
+            shapes = ButtonDefaults.shapesFor(medium),
+            modifier = Modifier.fillMaxWidth().heightIn(min = medium),
+        ) {
+            Text(stringResource(Res.string.action_google_maps), style = ButtonDefaults.textStyleFor(medium))
         }
     }
 }

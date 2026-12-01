@@ -7,96 +7,94 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// 60-30-10 palette: calm slate/neutral canvas (60%), washed secondary structure (30%),
-// and punchy ember accent for CTAs and high-value focal points (10%).
+// From the web app (FikaWeb DESIGN.md and layout.css): cool road-dust greys with ink text,
+// and one accent, murram-road red, that means "the rider". Amber means money to collect; green means paid.
 
 internal val LightColors: ColorScheme = lightColorScheme(
-    // Punchy Ember Accent (CTAs, active orders, key focus)
-    primary = Color(0xFFD44417),
+    // Murram red: the rider, their active delivery and their primary action.
+    primary = Color(0xFFB93D14),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFEBE6),
-    onPrimaryContainer = Color(0xFF8C2200),
+    primaryContainer = Color(0xFFF8DCCF),
+    onPrimaryContainer = Color(0xFF4A1404),
+    inversePrimary = Color(0xFFFF7A4D),
 
-    // Washed Slate Secondary (structural chips, subdued chrome)
-    secondary = Color(0xFF4B5563),
+    secondary = Color(0xFF4F5550),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF1F5F9),
-    onSecondaryContainer = Color(0xFF1E293B),
+    secondaryContainer = Color(0xFFDDE1D9),
+    onSecondaryContainer = Color(0xFF131614),
 
-    // Money & Cash Tertiary (amber/gold for KES collection)
-    tertiary = Color(0xFFAD5009),
+    // Money to collect (cash on delivery).
+    tertiary = Color(0xFF7D4E00),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF78350F),
+    tertiaryContainer = Color(0xFFF6E3C4),
+    onTertiaryContainer = Color(0xFF5A3A06),
 
-    // Error
-    error = Color(0xFFCC2121),
+    error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEE2E2),
-    onErrorContainer = Color(0xFF7F1D1D),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
 
-    // Clean neutral canvas (60%) — eliminates glare and pastel pink flood
-    background = Color(0xFFF8F9FA),
-    onBackground = Color(0xFF111827),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF111827),
-    surfaceVariant = Color(0xFFF1F3F5),
-    onSurfaceVariant = Color(0xFF4B5563),
-    outline = Color(0xFF9CA3AF),
-    outlineVariant = Color(0xFFE5E7EB),
+    background = Color(0xFFFAFBF8),
+    onBackground = Color(0xFF131614),
+    surface = Color(0xFFFAFBF8),
+    onSurface = Color(0xFF131614),
+    surfaceVariant = Color(0xFFE1E4DD),
+    onSurfaceVariant = Color(0xFF4F5550),
+    outline = Color(0xFF737A72),
+    outlineVariant = Color(0xFFC6CBC3),
+    inverseSurface = Color(0xFF2B302C),
+    inverseOnSurface = Color(0xFFFAFBF8),
 
-    // Elevated surface tiers
+    // Containers step darker than the page, as M3 components expect. The rows (surfaceContainer) are the
+    // web's road-dust grey, 1.12:1 against the page. Fields use Lowest (white) with an outline.
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F9FA),
-    surfaceContainer = Color(0xFFF1F3F5),
-    surfaceContainerHigh = Color(0xFFE9ECEF),
-    surfaceContainerHighest = Color(0xFFDEE2E6),
+    surfaceContainerLow = Color(0xFFF4F5F1),
+    surfaceContainer = Color(0xFFECEEE9),
+    surfaceContainerHigh = Color(0xFFE1E4DD),
+    surfaceContainerHighest = Color(0xFFD8DCD4),
 )
 
 internal val DarkColors: ColorScheme = darkColorScheme(
-    // Punchy Ember Accent (luminous for dark mode readability)
-    primary = Color(0xFFFF7247),
-    onPrimary = Color(0xFF430D00),
-    primaryContainer = Color(0xFF8C2200),
+    primary = Color(0xFFFF7A4D),
+    onPrimary = Color(0xFF1A0A04),
+    primaryContainer = Color(0xFF5C2410),
     onPrimaryContainer = Color(0xFFFFDBCD),
+    inversePrimary = Color(0xFFB93D14),
 
-    // Washed Slate Secondary
-    secondary = Color(0xFF94A3B8),
-    onSecondary = Color(0xFF0F172A),
-    secondaryContainer = Color(0xFF262D38),
-    onSecondaryContainer = Color(0xFFE2E8F0),
+    secondary = Color(0xFFA0A79F),
+    onSecondary = Color(0xFF131614),
+    secondaryContainer = Color(0xFF2B302C),
+    onSecondaryContainer = Color(0xFFE9ECE6),
 
-    // Money & Cash Tertiary
-    tertiary = Color(0xFFFBBF24),
-    onTertiary = Color(0xFF451A03),
-    tertiaryContainer = Color(0xFF78350F),
-    onTertiaryContainer = Color(0xFFFEF3C7),
+    tertiary = Color(0xFFF0C27A),
+    onTertiary = Color(0xFF3A2500),
+    tertiaryContainer = Color(0xFF3A2C12),
+    onTertiaryContainer = Color(0xFFF6E3C4),
 
-    // Error
-    error = Color(0xFFF87171),
-    onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF7F1D1D),
-    onErrorContainer = Color(0xFFFEE2E2),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF3D1D1A),
+    onErrorContainer = Color(0xFFFFDAD6),
 
-    // Deep Charcoal / Slate Canvas
-    background = Color(0xFF0E1116),
-    onBackground = Color(0xFFF3F4F6),
-    surface = Color(0xFF161B22),
-    onSurface = Color(0xFFF3F4F6),
-    surfaceVariant = Color(0xFF222730),
-    onSurfaceVariant = Color(0xFF9CA3AF),
-    outline = Color(0xFF4B5563),
-    outlineVariant = Color(0xFF2E3541),
+    background = Color(0xFF101311),
+    onBackground = Color(0xFFE9ECE6),
+    surface = Color(0xFF101311),
+    onSurface = Color(0xFFE9ECE6),
+    surfaceVariant = Color(0xFF222823),
+    onSurfaceVariant = Color(0xFFA0A79F),
+    outline = Color(0xFF8A918A),
+    outlineVariant = Color(0xFF2F3530),
+    inverseSurface = Color(0xFFE9ECE6),
+    inverseOnSurface = Color(0xFF131614),
 
-    // Elevated dark surface tiers
-    surfaceContainerLowest = Color(0xFF0B0D11),
-    surfaceContainerLow = Color(0xFF161B22),
-    surfaceContainer = Color(0xFF1F242C),
-    surfaceContainerHigh = Color(0xFF262C36),
-    surfaceContainerHighest = Color(0xFF2E3541),
+    surfaceContainerLowest = Color(0xFF0B0D0C),
+    surfaceContainerLow = Color(0xFF161A17),
+    surfaceContainer = Color(0xFF1E231F),
+    surfaceContainerHigh = Color(0xFF222823),
+    surfaceContainerHighest = Color(0xFF2B302C),
 )
 
-/** Success green (Delivered, "Paid and delivered"); M3 has no slot for it. Read via `FikaTheme.success`. */
+/** Paid green (Delivered, "Paid and delivered"); M3 has no slot for it. Read via `FikaTheme.success`. */
 @Immutable
 class SuccessColors(
     val success: Color,
@@ -108,15 +106,15 @@ class SuccessColors(
 internal val LightSuccess = SuccessColors(
     success = Color(0xFF1E6B3C),
     onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFFA6F2B6),
-    onSuccessContainer = Color(0xFF00210E),
+    successContainer = Color(0xFFDCEFE1),
+    onSuccessContainer = Color(0xFF0B2E18),
 )
 
 internal val DarkSuccess = SuccessColors(
-    success = Color(0xFF8BD89B),
+    success = Color(0xFF7FD39A),
     onSuccess = Color(0xFF00391B),
-    successContainer = Color(0xFF1E6B3C),
-    onSuccessContainer = Color(0xFFA6F2B6),
+    successContainer = Color(0xFF183324),
+    onSuccessContainer = Color(0xFFC6ECD1),
 )
 
 internal val LocalSuccessColors = staticCompositionLocalOf { LightSuccess }

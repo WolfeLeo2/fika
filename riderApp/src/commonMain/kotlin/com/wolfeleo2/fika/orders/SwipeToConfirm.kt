@@ -42,14 +42,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.bold.Check
-import com.adamglin.phosphoricons.duotone.Check
-import com.adamglin.phosphoricons.duotone.PersonSimpleBike
-import com.adamglin.phosphoricons.regular.ArrowRight
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.CheckSquare
+import io.github.wolfeleo2.solaricons.boldduotone.Delivery
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.theme.FikaTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -176,12 +172,12 @@ internal fun SwipeToConfirm(
         ) {
             when {
                 busy -> LoadingIndicator(Modifier.size(32.dp), color = green.onSuccess)
-                confirmed -> Icon(PhosphorIcons.Duotone.Check, null, Modifier.size(28.dp), tint = green.onSuccess)
-                else -> Icon(
-                    PhosphorIcons.Duotone.PersonSimpleBike,
+                confirmed -> SolarIcon(SolarIcons.Bold.CheckSquare, null, Modifier.size(28.dp), primaryColor = green.onSuccess)
+                else -> SolarIcon(
+                    SolarIcons.BoldDuotone.Delivery,
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
-                    tint = if (enabled) scheme.onPrimary else scheme.surface,
+                    primaryColor = if (enabled) scheme.onPrimary else scheme.surface,
                 )
             }
         }

@@ -33,7 +33,12 @@ class Order(
     val riderNotes: String?,
     val etaSeconds: Int?,
     val distanceM: Int?,
+    /** Reverse-geocoded name of the pin ("Milimani Road, Nakuru"). The customer's own words stay in [landmark]. */
+    val placeName: String? = null,
 ) {
+    /** The best short description of where the drop-off is: the landmark, else the place name. */
+    val where: String? get() = landmark?.takeIf { it.isNotBlank() } ?: placeName
+
     val hasDestination: Boolean get() = destLat != null && destLng != null
 
     /** KES the rider has to collect, or null when there is nothing to collect. */
@@ -48,4 +53,7 @@ class ClosedOrder(
     val landmark: String?,
     val outcome: PaymentOutcome,
     val amountKes: Int?,
-)
+    val placeName: String? = null,
+) {
+    val where: String? get() = landmark?.takeIf { it.isNotBlank() } ?: placeName
+}

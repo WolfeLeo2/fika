@@ -38,28 +38,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.bold.Check
-import com.adamglin.phosphoricons.duotone.DeviceMobile
-import com.adamglin.phosphoricons.duotone.MapPin
-import com.adamglin.phosphoricons.duotone.Money
-import com.adamglin.phosphoricons.duotone.Moon
-import com.adamglin.phosphoricons.duotone.Phone
-import com.adamglin.phosphoricons.duotone.Receipt
-import com.adamglin.phosphoricons.duotone.SignOut
-import com.adamglin.phosphoricons.duotone.Storefront
-import com.adamglin.phosphoricons.duotone.Sun
-import com.adamglin.phosphoricons.regular.CaretDown
-import com.adamglin.phosphoricons.regular.CaretRight
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.CheckSquare
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.orders.ShopInfo
 import com.wolfeleo2.fika.orders.initials
 import com.wolfeleo2.fika.settings.ThemeMode
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.theme.segmentedShapes
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.linear.AltArrowDown
+import io.github.wolfeleo2.solaricons.linear.AltArrowRight
+import io.github.wolfeleo2.solaricons.linear.Bill
+import io.github.wolfeleo2.solaricons.linear.Card
+import io.github.wolfeleo2.solaricons.linear.Exit
+import io.github.wolfeleo2.solaricons.linear.MapPoint
+import io.github.wolfeleo2.solaricons.linear.Moon
+import io.github.wolfeleo2.solaricons.linear.Phone
+import io.github.wolfeleo2.solaricons.linear.Shop
+import io.github.wolfeleo2.solaricons.linear.Smartphone
+import io.github.wolfeleo2.solaricons.linear.Sun
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,7 +71,7 @@ private fun ThemeMode.labelRes(): StringResource = when (this) {
 }
 
 private data class AccountInfoItem(
-    val icon: ImageVector,
+    val icon: SolarIcon,
     val label: String,
     val value: String,
     val onClick: (() -> Unit)? = null,
@@ -123,20 +121,26 @@ fun AccountScreen(
         onAvatarPick = onAvatarPick,
         infoItems = buildList {
             shop?.shopCode?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(PhosphorIcons.Duotone.Storefront, stringResource(Res.string.account_shop_code), it))
+                add(AccountInfoItem(SolarIcons.Linear.Shop, stringResource(Res.string.account_shop_code), it))
             }
             shop?.tillNumber?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(PhosphorIcons.Duotone.Money, stringResource(Res.string.account_till_number), it))
+                add(AccountInfoItem(SolarIcons.Linear.Card, stringResource(Res.string.account_till_number), it))
             }
             shop?.paybillNumber?.takeIf { it.isNotBlank() }?.let { paybill ->
                 val paybillValue = shop.paybillAccount?.takeIf { it.isNotBlank() }
                     ?.let { "$paybill, Acc $it" } ?: paybill
-                add(AccountInfoItem(PhosphorIcons.Duotone.Receipt, stringResource(Res.string.account_paybill), paybillValue))
+                add(
+                    AccountInfoItem(
+                        SolarIcons.Linear.Bill,
+                        stringResource(Res.string.account_paybill),
+                        paybillValue
+                    )
+                )
             }
             shop?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                 add(
                     AccountInfoItem(
-                        icon = PhosphorIcons.Duotone.Phone,
+                        icon = SolarIcons.Linear.Phone,
                         label = stringResource(Res.string.account_call_shop),
                         value = phone,
                         onClick = { uriHandler.openUri("tel:$phone") },
@@ -144,7 +148,13 @@ fun AccountScreen(
                 )
             }
             appVersion?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(PhosphorIcons.Duotone.DeviceMobile, stringResource(Res.string.account_app_version), it))
+                add(
+                    AccountInfoItem(
+                        SolarIcons.Linear.Smartphone,
+                        stringResource(Res.string.account_app_version),
+                        it
+                    )
+                )
             }
         },
         onOpenLocationSettings = onOpenLocationSettings,
@@ -185,10 +195,16 @@ fun AccountScreen(
         onAvatarPick = onAvatarPick,
         infoItems = buildList {
             shopCode?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(PhosphorIcons.Duotone.Storefront, stringResource(Res.string.account_shop_code), it))
+                add(AccountInfoItem(SolarIcons.Linear.Shop, stringResource(Res.string.account_shop_code), it))
             }
             appVersion?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(PhosphorIcons.Duotone.DeviceMobile, stringResource(Res.string.account_app_version), it))
+                add(
+                    AccountInfoItem(
+                        SolarIcons.Linear.Smartphone,
+                        stringResource(Res.string.account_app_version),
+                        it
+                    )
+                )
             }
         },
         onOpenLocationSettings = onOpenLocationSettings,
@@ -306,7 +322,7 @@ private fun AccountScreenContent(
                 onClick = { showSignOutSheet = true },
                 modifier = Modifier.fillMaxWidth().padding(top = spacing.xs),
                 shape = FikaTheme.shapes.large,
-                color = scheme.surfaceContainerHigh,
+                color = scheme.surfaceContainer,
                 contentColor = scheme.error,
             ) {
                 Row(
@@ -314,7 +330,7 @@ private fun AccountScreenContent(
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(PhosphorIcons.Duotone.SignOut, contentDescription = null, modifier = Modifier.size(20.dp))
+                    SolarIcon(SolarIcons.Linear.Exit, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(
                         text = stringResource(Res.string.account_sign_out),
                         style = MaterialTheme.typography.labelLarge,
@@ -350,16 +366,16 @@ private fun ThemePreferenceRow(
         SegmentedListItem(
             onClick = { expanded = true },
             shapes = shapes,
-            colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerHigh),
+            colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainer),
             leadingContent = {
-                Icon(
-                    imageVector = when (themeMode) {
-                        ThemeMode.Dark -> PhosphorIcons.Duotone.Moon
-                        ThemeMode.Light -> PhosphorIcons.Duotone.Sun
-                        ThemeMode.System -> PhosphorIcons.Duotone.Sun
+                SolarIcon(
+                    icon = when (themeMode) {
+                        ThemeMode.Dark -> SolarIcons.Linear.Moon
+                        ThemeMode.Light -> SolarIcons.Linear.Sun
+                        ThemeMode.System -> SolarIcons.Linear.Sun
                     },
                     contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
+                    primaryColor = scheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             },
@@ -370,10 +386,10 @@ private fun ThemePreferenceRow(
                 )
             },
             trailingContent = {
-                Icon(
-                    imageVector = PhosphorIcons.Regular.CaretDown,
+                SolarIcon(
+                    icon = SolarIcons.Linear.AltArrowDown,
                     contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
+                    primaryColor = scheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
             },
@@ -396,11 +412,11 @@ private fun ThemePreferenceRow(
                         expanded = false
                     },
                     leadingIcon = {
-                        Icon(
-                            imageVector = when (mode) {
-                                ThemeMode.Dark -> PhosphorIcons.Duotone.Moon
-                                ThemeMode.Light -> PhosphorIcons.Duotone.Sun
-                                ThemeMode.System -> PhosphorIcons.Duotone.Sun
+                        SolarIcon(
+                            icon = when (mode) {
+                                ThemeMode.Dark -> SolarIcons.Linear.Moon
+                                ThemeMode.Light -> SolarIcons.Linear.Sun
+                                ThemeMode.System -> SolarIcons.Linear.Sun
                             },
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
@@ -408,10 +424,10 @@ private fun ThemePreferenceRow(
                     },
                     trailingIcon = if (themeMode == mode) {
                         {
-                            Icon(
-                                imageVector = PhosphorIcons.Bold.Check,
+                            SolarIcon(
+                                icon = SolarIcons.Bold.CheckSquare,
                                 contentDescription = null,
-                                tint = scheme.primary,
+                                primaryColor = scheme.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -433,12 +449,12 @@ private fun LocationAccessRow(
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
-        colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainerHigh),
+        colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainer),
         leadingContent = {
-            Icon(
-                imageVector = PhosphorIcons.Duotone.MapPin,
+            SolarIcon(
+                icon = SolarIcons.Linear.MapPoint,
                 contentDescription = null,
-                tint = if (locationPermission) scheme.onSurfaceVariant else scheme.error,
+                primaryColor = if (locationPermission) scheme.onSurfaceVariant else scheme.error,
                 modifier = Modifier.size(20.dp),
             )
         },
@@ -452,10 +468,10 @@ private fun LocationAccessRow(
             )
         },
         trailingContent = {
-            Icon(
-                imageVector = PhosphorIcons.Regular.CaretRight,
+            SolarIcon(
+                icon = SolarIcons.Linear.AltArrowRight,
                 contentDescription = null,
-                tint = scheme.onSurfaceVariant,
+                primaryColor = scheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         },
@@ -470,7 +486,7 @@ private fun LocationAccessRow(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun InfoRow(
-    icon: ImageVector,
+    icon: SolarIcon,
     label: String,
     value: String,
     shapes: ListItemShapes,
@@ -482,18 +498,18 @@ private fun InfoRow(
         enabled = onClick != null,
         shapes = shapes,
         colors = ListItemDefaults.segmentedColors(
-            containerColor = scheme.surfaceContainerHigh,
-            disabledContainerColor = scheme.surfaceContainerHigh,
+            containerColor = scheme.surfaceContainer,
+            disabledContainerColor = scheme.surfaceContainer,
             disabledContentColor = scheme.onSurface,
             disabledLeadingContentColor = scheme.onSurfaceVariant,
             disabledTrailingContentColor = scheme.onSurfaceVariant,
         ),
         leadingContent = {
-            Icon(
-                imageVector = icon,
+            SolarIcon(
+                icon = icon,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
+                primaryColor = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
             )
         },
         trailingContent = {
@@ -507,10 +523,10 @@ private fun InfoRow(
                     color = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
                 )
                 if (onClick != null) {
-                    Icon(
-                        imageVector = PhosphorIcons.Regular.CaretRight,
+                    SolarIcon(
+                        icon = SolarIcons.Linear.AltArrowRight,
                         contentDescription = null,
-                        tint = scheme.primary,
+                        primaryColor = scheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
                 }

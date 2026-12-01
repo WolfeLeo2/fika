@@ -20,9 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.duotone.GpsSlash
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.boldduotone.Gps
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import fika.riderapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -44,7 +44,7 @@ fun TrackingBanner(
     Surface(modifier.fillMaxWidth(), shape = FikaTheme.shapes.large, color = scheme.errorContainer, contentColor = scheme.onErrorContainer) {
         Column(Modifier.padding(FikaTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Icon(PhosphorIcons.Duotone.GpsSlash, null, Modifier.size(24.dp))
+                SolarIcon(SolarIcons.BoldDuotone.Gps, null, Modifier.size(24.dp))
                 Text(
                     stringResource(if (locationPermission) Res.string.tracking_banner_paused else Res.string.tracking_banner_no_permission),
                     style = MaterialTheme.typography.bodyMedium,

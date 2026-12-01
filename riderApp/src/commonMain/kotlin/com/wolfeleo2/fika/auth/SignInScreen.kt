@@ -1,6 +1,22 @@
 package com.wolfeleo2.fika.auth
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import com.wolfeleo2.fika.theme.FikaMark
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,16 +37,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,12 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.duotone.CheckCircle
-import com.adamglin.phosphoricons.duotone.Phone
-import com.adamglin.phosphoricons.fill.NavigationArrow
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.boldduotone.CheckCircle
+import io.github.wolfeleo2.solaricons.boldduotone.Phone
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.theme.FikaTheme
 import fika.riderapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -81,6 +90,8 @@ fun SignInScreen(
     onSubmit: () -> Unit,
 ) {
     var showHelpSheet by rememberSaveable { mutableStateOf(value = false) }
+    val focus = LocalFocusManager.current
+    val next = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) })
 
     Column(
         Modifier
@@ -108,35 +119,35 @@ fun SignInScreen(
 
         Spacer(Modifier.height(FikaTheme.spacing.xs))
 
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-            Label(stringResource(Res.string.shop_code_label))
+        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
             FieldBox(
                 value = state.shopCode,
                 onValueChange = onShopCodeChange,
+                label = stringResource(Res.string.shop_code_label),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Characters,
                     keyboardType = KeyboardType.Ascii,
+                    imeAction = ImeAction.Next,
                 ),
+                keyboardActions = next,
                 textStyle = MaterialTheme.typography.headlineSmall,
             )
             ShopStatusLine(state, onChangeShop)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-            Label(stringResource(Res.string.phone_label))
-            FieldBox(
-                value = state.phone,
-                onValueChange = onPhoneChange,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                textStyle = MaterialTheme.typography.titleLarge,
-                placeholder = stringResource(Res.string.phone_placeholder),
-                prefix = stringResource(Res.string.phone_prefix),
-            )
-        }
+        FieldBox(
+            value = state.phone,
+            onValueChange = onPhoneChange,
+            label = stringResource(Res.string.phone_label),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+            keyboardActions = next,
+            textStyle = MaterialTheme.typography.titleLarge,
+            placeholder = stringResource(Res.string.phone_placeholder),
+        )
 
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-            Label(stringResource(Res.string.pin_label))
-            PinField(pin = state.pin, onPinChange = onPinChange)
+        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
+            Text(stringResource(Res.string.pin_label), style = MaterialTheme.typography.labelLarge)
+            PinField(pin = state.pin, onPinChange = onPinChange, onDone = onSubmit)
         }
 
         state.error?.let {
@@ -144,7 +155,9 @@ fun SignInScreen(
                 text = errorText(it),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = FikaTheme.spacing.xxs),
+                modifier = Modifier
+                    .padding(top = FikaTheme.spacing.xxs)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
 
@@ -194,71 +207,44 @@ private fun BrandHeader() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, FikaTheme.shapes.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                PhosphorIcons.Fill.NavigationArrow,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs),
-        ) {
-            Text(
-                text = "Fika",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = FikaTheme.shapes.small,
-            ) {
-                Text(
-                    text = "Rider",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = FikaTheme.spacing.xs, vertical = FikaTheme.spacing.xxs),
-                )
-            }
-        }
+        FikaMark(size = 40.dp)
+        Text(
+            text = stringResource(Res.string.brand_name),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
-@Composable
-private fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge)
-
+/** The app's text field: outlined so it reads against the ground in sunlight, with a real label for TalkBack. */
 @Composable
 internal fun FieldBox(
     value: String,
     onValueChange: (String) -> Unit,
+    label: String,
     keyboardOptions: KeyboardOptions,
-    textStyle: androidx.compose.ui.text.TextStyle,
+    textStyle: TextStyle,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     placeholder: String? = null,
-    prefix: String? = null,
 ) {
-    TextField(
+    val scheme = MaterialTheme.colorScheme
+    OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
         singleLine = true,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         placeholder = placeholder?.let { { Text(it, style = textStyle) } },
-        prefix = prefix?.let { { Text("$it ", style = textStyle) } },
         shape = FikaTheme.shapes.surface,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainerLowest,
+            unfocusedContainerColor = scheme.surfaceContainerLowest,
+            unfocusedBorderColor = scheme.outline,
         ),
     )
 }
@@ -276,17 +262,36 @@ private fun ShopStatusLine(state: SignInUiState, onChangeShop: () -> Unit) {
             ShopState.RateLimited -> stringResource(Res.string.error_shop_rate_limited) to MaterialTheme.colorScheme.error
             ShopState.NetworkError -> stringResource(Res.string.error_no_connection) to MaterialTheme.colorScheme.error
         }
-        if ((state.shop is ShopState.Found) && !state.shopSuspended) {
-            Icon(PhosphorIcons.Duotone.CheckCircle, null, Modifier.size(20.dp), tint = color)
+        val found = (state.shop as? ShopState.Found)?.shop?.takeIf { !state.shopSuspended }
+        if (found != null) {
+            val logo = remember(found) { found.logoBytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+            if (logo != null) {
+                Image(
+                    bitmap = logo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(36.dp).clip(FikaTheme.shapes.small),
+                )
+            } else {
+                SolarIcon(SolarIcons.BoldDuotone.CheckCircle, null, Modifier.size(20.dp), primaryColor = color)
+            }
             Spacer(Modifier.size(FikaTheme.spacing.xs))
         }
-        if (text != null) Text(text, color = color, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        else Spacer(Modifier.weight(1f))
+        if (text != null) {
+            Text(
+                text = text,
+                color = if (found != null) MaterialTheme.colorScheme.onSurface else color,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         if (state.rememberedShop) TextButton(onChangeShop) { Text(stringResource(Res.string.change_shop)) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SignInHelpSheet(
     state: SignInUiState,
@@ -295,6 +300,7 @@ private fun SignInHelpSheet(
     val uriHandler = LocalUriHandler.current
     val foundShop = (state.shop as? ShopState.Found)?.shop
     val shopPhone = foundShop?.phone
+    val medium = ButtonDefaults.MediumContainerHeight
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -312,48 +318,29 @@ private fun SignInHelpSheet(
                 text = stringResource(Res.string.help_sheet_title),
                 style = MaterialTheme.typography.titleLarge,
             )
-
-            if (foundShop != null) {
-                Text(
-                    text = stringResource(Res.string.help_sheet_shop_desc, foundShop.name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (shopPhone != null) {
-                    FilledTonalButton(
-                        onClick = { uriHandler.openUri("tel:$shopPhone") },
-                        shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(ButtonDefaults.MediumContainerHeight),
-                    ) {
-                        Icon(PhosphorIcons.Duotone.Phone, contentDescription = null)
-                        Spacer(Modifier.width(FikaTheme.spacing.xs))
-                        Text(
-                            text = stringResource(Res.string.help_action_call_shop, shopPhone),
-                            style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight),
-                        )
-                    }
+            Text(
+                text = if (foundShop != null) stringResource(Res.string.help_sheet_shop_desc, foundShop.name)
+                else stringResource(Res.string.help_sheet_generic_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Calling the shop is the way out of this sheet; Close is only the escape hatch.
+            if (shopPhone != null) {
+                Button(
+                    onClick = { uriHandler.openUri("tel:$shopPhone") },
+                    shapes = ButtonDefaults.shapesFor(medium),
+                    modifier = Modifier.fillMaxWidth().height(medium),
+                ) {
+                    SolarIcon(SolarIcons.BoldDuotone.Phone, contentDescription = null)
+                    Spacer(Modifier.width(FikaTheme.spacing.xs))
+                    Text(
+                        text = stringResource(Res.string.help_action_call_shop, shopPhone),
+                        style = ButtonDefaults.textStyleFor(medium),
+                    )
                 }
-            } else {
-                Text(
-                    text = stringResource(Res.string.help_sheet_generic_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
-
-            Button(
-                onClick = onDismiss,
-                shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ButtonDefaults.MediumContainerHeight),
-            ) {
-                Text(
-                    text = stringResource(Res.string.close),
-                    style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight),
-                )
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(Res.string.close))
             }
         }
     }
@@ -377,9 +364,9 @@ private fun SignInScreenPreview() {
         SignInScreen(
             state = SignInUiState(
                 shopCode = "FIKA01",
-                shop = ShopState.Found(Shop(name = "Fika Roastery", logoUrl = null, status = ShopStatus.Active, phone = "+254700000000")),
+                shop = ShopState.Found(Shop(name = "Amani Boutique", logoBytes = null, status = ShopStatus.Active, phone = "+254700000000")),
                 rememberedShop = true,
-                phone = "712345678",
+                phone = "0712345678",
                 pin = "1234",
             ),
             onShopCodeChange = {},

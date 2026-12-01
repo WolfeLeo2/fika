@@ -1,17 +1,18 @@
 package com.wolfeleo2.fika.history
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,14 +32,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ScrollField
 import androidx.compose.material3.ScrollFieldColors
@@ -46,10 +49,10 @@ import androidx.compose.material3.ScrollFieldDefaults
 import androidx.compose.material3.ScrollFieldState
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberScrollFieldState
@@ -69,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -79,10 +83,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Duotone
-import com.adamglin.phosphoricons.duotone.CalendarBlank
-import com.adamglin.phosphoricons.duotone.Receipt
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.bold.AltArrowDown
+import io.github.wolfeleo2.solaricons.bold.CheckSquare
+import io.github.wolfeleo2.solaricons.boldduotone.Calendar
+import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.orders.ClosedOrder
 import com.wolfeleo2.fika.orders.HistoryPeriod
 import com.wolfeleo2.fika.orders.HistoryUiState
@@ -96,6 +101,11 @@ import com.wolfeleo2.fika.theme.ShimmerBox
 import com.wolfeleo2.fika.theme.segmentedShapes
 import com.wolfeleo2.fika.today.OfflineBanner
 import fika.riderapp.generated.resources.*
+import io.github.wolfeleo2.solaricons.bold.Calendar
+import io.github.wolfeleo2.solaricons.boldduotone.BillCross
+import io.github.wolfeleo2.solaricons.linear.AltArrowDown
+import io.github.wolfeleo2.solaricons.linear.Calendar
+import io.github.wolfeleo2.solaricons.linear.CalendarRange
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
@@ -406,10 +416,10 @@ private fun DateRow(
                 shapes = ListItemDefaults.shapes(flat, flat, flat, flat, flat, flat),
                 colors = ListItemDefaults.segmentedColors(containerColor = Color.Transparent),
                 leadingContent = {
-                    Icon(
-                        imageVector = PhosphorIcons.Duotone.CalendarBlank,
+                    SolarIcon(
+                        icon = SolarIcons.Linear.CalendarRange,
                         contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
+                        primaryColor = scheme.onSurfaceVariant,
                     )
                 },
                 trailingContent = { DatePill(text = dateText, selected = expanded) },
@@ -543,27 +553,6 @@ private fun CustomTimeframeBottomSheet(
     }
 }
 
-/** One connected-group segment: radio semantics, single line, weighted to share the width. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PeriodToggle(
-    checked: Boolean,
-    text: String,
-    shapes: ToggleButtonShapes,
-    onCheckedChange: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onCheckedChange() },
-        shapes = shapes,
-        modifier = modifier.semantics { role = Role.RadioButton },
-    ) {
-        Text(text = text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PeriodSelector(
     selected: HistoryPeriod,
@@ -571,10 +560,11 @@ private fun PeriodSelector(
     onSelect: (HistoryPeriod) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     var showCustomSheet by rememberSaveable { mutableStateOf(false) }
     val months = stringArrayResource(Res.array.months_short)
 
-    val customLabel = if (selected is HistoryPeriod.DateRange) {
+    val customRangeLabel = if (selected is HistoryPeriod.DateRange) {
         val from = selected.fromDate
         val to = selected.toDate
         val fromText = "${months[from.monthNumber - 1]} ${from.dayOfMonth}"
@@ -584,38 +574,129 @@ private fun PeriodSelector(
             "${months[to.monthNumber - 1]} ${to.dayOfMonth}"
         }
         "$fromText–$toText"
-    } else {
-        stringResource(Res.string.history_period_custom)
+    } else null
+
+    val selectedLabel = when (selected) {
+        HistoryPeriod.Today -> stringResource(Res.string.history_period_today)
+        HistoryPeriod.Yesterday -> stringResource(Res.string.history_period_yesterday)
+        HistoryPeriod.Week -> stringResource(Res.string.history_period_week)
+        HistoryPeriod.Month -> stringResource(Res.string.history_period_month)
+        is HistoryPeriod.DateRange -> customRangeLabel ?: stringResource(Res.string.history_period_custom)
     }
 
-    // FlowRow sizes weighted items by their intrinsic width, so labels that don't fit on one line
-    // wrap to the next row (large font scale, long custom range) instead of truncating.
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalArrangement = Arrangement.spacedBy(SegmentGap),
-    ) {
-        PeriodToggle(
-            checked = selected == HistoryPeriod.Today,
-            text = stringResource(Res.string.history_period_today),
-            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-            onCheckedChange = { onSelect(HistoryPeriod.Today) },
-            modifier = Modifier.weight(1f),
+    val presets = listOf(
+        HistoryPeriod.Today to stringResource(Res.string.history_period_today),
+        HistoryPeriod.Yesterday to stringResource(Res.string.history_period_yesterday),
+        HistoryPeriod.Week to stringResource(Res.string.history_period_week),
+        HistoryPeriod.Month to stringResource(Res.string.history_period_month),
+    )
+
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (menuExpanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "period-chevron",
+    )
+
+    Box(modifier = modifier) {
+        SplitButtonLayout(
+            leadingButton = {
+                SplitButtonDefaults.TonalLeadingButton(
+                    onClick = {
+                        if (selected is HistoryPeriod.DateRange) showCustomSheet = true
+                        else menuExpanded = true
+                    },
+                ) {
+                    SolarIcon(
+                        icon = SolarIcons.Linear.Calendar,
+                        contentDescription = null,
+                        modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
+                    )
+                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                    Text(
+                        text = selectedLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            trailingButton = {
+                SplitButtonDefaults.TonalTrailingButton(
+                    checked = menuExpanded,
+                    onCheckedChange = { menuExpanded = it },
+                    modifier = Modifier.semantics {
+                        contentDescription = selectedLabel
+                    },
+                ) {
+                    SolarIcon(
+                        icon = SolarIcons.Linear.AltArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(SplitButtonDefaults.TrailingIconSize)
+                            .graphicsLayer { rotationZ = chevronRotation },
+                    )
+                }
+            },
         )
-        PeriodToggle(
-            checked = selected == HistoryPeriod.Week,
-            text = stringResource(Res.string.history_period_week),
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-            onCheckedChange = { onSelect(HistoryPeriod.Week) },
-            modifier = Modifier.weight(1f),
-        )
-        PeriodToggle(
-            checked = selected is HistoryPeriod.DateRange,
-            text = customLabel,
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-            onCheckedChange = { showCustomSheet = true },
-            modifier = Modifier.weight(1f),
-        )
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            shape = MenuDefaults.shape,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            presets.forEach { (period, label) ->
+                val isSelected = selected == period
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        menuExpanded = false
+                        onSelect(period)
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            SolarIcon(
+                                icon = SolarIcons.Bold.CheckSquare,
+                                contentDescription = null,
+                                primaryColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else null,
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (customRangeLabel != null) {
+                            "${stringResource(Res.string.history_period_custom)} ($customRangeLabel)"
+                        } else {
+                            stringResource(Res.string.history_period_custom)
+                        },
+                    )
+                },
+                leadingIcon = {
+                    SolarIcon(
+                        icon = SolarIcons.Linear.CalendarRange,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                trailingIcon = if (selected is HistoryPeriod.DateRange) {
+                    {
+                        SolarIcon(
+                            icon = SolarIcons.Bold.CheckSquare,
+                            contentDescription = null,
+                            primaryColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else null,
+                onClick = {
+                    menuExpanded = false
+                    showCustomSheet = true
+                },
+            )
+        }
     }
 
     if (showCustomSheet) {
@@ -773,8 +854,8 @@ private fun HistoryRow(order: ClosedOrder, shapes: ListItemShapes, modifier: Mod
         shapes = shapes,
         modifier = modifier,
         colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainer),
-        supportingContent = order.landmark?.let { landmark ->
-            { Text(landmark) }
+        supportingContent = order.where?.let { place ->
+            { Text(place) }
         },
         trailingContent = {
             Text(
@@ -804,10 +885,10 @@ private fun HistoryEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs),
     ) {
-        Icon(
-            imageVector = PhosphorIcons.Duotone.Receipt,
+        SolarIcon(
+            icon = SolarIcons.BoldDuotone.BillCross,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            primaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(40.dp),
         )
         Text(
