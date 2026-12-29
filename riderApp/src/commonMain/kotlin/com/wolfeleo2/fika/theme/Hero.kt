@@ -190,6 +190,11 @@ fun MoneyPill(text: String, paid: Boolean, modifier: Modifier = Modifier, large:
     val scheme = MaterialTheme.colorScheme
     val container: Color = if (paid) FikaTheme.success.successContainer else scheme.tertiaryContainer
     val content: Color = if (paid) FikaTheme.success.success else scheme.tertiary
+    Pill(text, container, content, modifier, large)
+}
+
+@Composable
+fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier, large: Boolean = false) {
     Text(
         text = text,
         color = content,

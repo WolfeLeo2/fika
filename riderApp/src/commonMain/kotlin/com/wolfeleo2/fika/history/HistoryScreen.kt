@@ -1,5 +1,23 @@
 package com.wolfeleo2.fika.history
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import com.wolfeleo2.fika.orders.HistoryDay
+import com.wolfeleo2.fika.orders.byDay
+import com.wolfeleo2.fika.orders.timeLabel
+import com.wolfeleo2.fika.theme.HeroBlock
+import com.wolfeleo2.fika.theme.HeroHeadline
+import com.wolfeleo2.fika.theme.MoneyPill
+import com.wolfeleo2.fika.theme.Pill
+import com.wolfeleo2.fika.theme.Road
+import com.wolfeleo2.fika.today.SectionHeading
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -19,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,6 +54,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -118,11 +136,11 @@ private val SegmentGap = 2.dp
 /** Keeps rows readable on tablets, foldables and landscape. */
 private val ContentMaxWidth = 600.dp
 
-private enum class HistoryFilter(val label: StringResource) {
-    All(Res.string.history_filter_all),
-    Cash(Res.string.history_filter_cash),
-    Mpesa(Res.string.history_filter_mpesa),
-    Prepaid(Res.string.history_filter_prepaid),
+private enum class HistoryFilter(val label: StringResource, val outcome: PaymentOutcome?) {
+    All(Res.string.history_filter_all, null),
+    Cash(Res.string.history_filter_cash, PaymentOutcome.Cash),
+    Mpesa(Res.string.history_filter_mpesa, PaymentOutcome.Mpesa),
+    Prepaid(Res.string.history_filter_prepaid, PaymentOutcome.PaidUpfront),
 }
 
 private val LocalDateSaver = Saver<LocalDate, String>(
@@ -163,93 +181,76 @@ fun HistoryScreen(
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.All) }
 
     val orders = state.orders
-    val filtered = when (filter) {
-        HistoryFilter.All -> orders
-        HistoryFilter.Cash -> orders.filter { it.outcome == PaymentOutcome.Cash }
-        HistoryFilter.Mpesa -> orders.filter { it.outcome == PaymentOutcome.Mpesa }
-        HistoryFilter.Prepaid -> orders.filter { it.outcome == PaymentOutcome.PaidUpfront }
+    val days = remember(orders, filter) {
+        orders.filter { filter.outcome == null || it.outcome == filter.outcome }.byDay()
     }
+    // A failed load with nothing to show must not read as "no deliveries".
+    val loadFailed = state.offline && orders.isEmpty()
 
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints {
+            // The blue block is as wide as the screen; the rows under it stop at a readable width.
+            val side = maxOf(spacing.md, (maxWidth - ContentMaxWidth) / 2)
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .widthIn(max = ContentMaxWidth)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    start = spacing.md,
-                    end = spacing.md,
-                    top = contentPadding.calculateTopPadding() + spacing.sm,
-                    bottom = contentPadding.calculateBottomPadding() + spacing.lg,
-                ),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
             ) {
-                item(key = "header") {
-                    Text(
-                        text = stringResource(Res.string.history_title),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                item(key = "period-selector") {
-                    PeriodSelector(
-                        selected = state.period,
-                        today = state.today,
-                        onSelect = onSelectPeriod,
-                        modifier = Modifier.padding(top = spacing.sm),
-                    )
+                item(key = "hero") {
+                    HistoryHero(state, loadFailed, onSelectPeriod, contentPadding.calculateTopPadding())
                 }
 
                 if (state.offline) {
-                    item(key = "offline") { OfflineBanner(Modifier.padding(top = spacing.sm)) }
+                    item(key = "offline") {
+                        OfflineBanner(Modifier.padding(start = side, end = side, top = spacing.md), onRetry = onRefresh)
+                    }
                 }
 
                 if (state.loading) {
                     item(key = "skeleton") {
-                        HistorySkeleton(Modifier.padding(top = spacing.md))
+                        HistorySkeleton(Modifier.padding(start = side, end = side, top = spacing.md))
                     }
-                } else {
-                    item(key = "summary") {
-                        HistorySummary(
-                            deliveredCount = state.deliveredCount,
-                            cashKes = state.cashTotalKes,
-                            modifier = Modifier.padding(top = spacing.md),
-                        )
-                    }
-
-                    item(key = "filters") {
-                        LazyRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = spacing.sm, bottom = spacing.sm),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        ) {
-                            items(HistoryFilter.entries) { option ->
-                                FilterChip(
-                                    selected = filter == option,
-                                    onClick = { filter = option },
-                                    label = { Text(stringResource(option.label)) },
-                                )
+                } else if (!loadFailed) {
+                    if (orders.isNotEmpty()) {
+                        item(key = "filters") {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
+                                contentPadding = PaddingValues(horizontal = side),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                items(HistoryFilter.entries) { option ->
+                                    FilterChip(
+                                        selected = filter == option,
+                                        onClick = { filter = option },
+                                        label = { Text(stringResource(option.label)) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
 
-                    if (filtered.isEmpty()) {
+                    if (days.isEmpty()) {
                         item(key = "empty") {
                             HistoryEmptyState(
                                 hasAnyInPeriod = orders.isNotEmpty(),
                                 period = state.period,
-                                modifier = Modifier.padding(top = spacing.xl),
+                                modifier = Modifier.padding(start = side, end = side, top = spacing.xl),
                             )
                         }
-                    } else {
-                        itemsIndexed(filtered, key = { _, order -> order.id }) { index, order ->
+                    }
+                    days.forEach { day ->
+                        item(key = "day-${day.date}") {
+                            DayHeading(day, state.today, Modifier.animateItem().padding(horizontal = side - spacing.md))
+                        }
+                        itemsIndexed(day.orders, key = { _, order -> order.id }) { index, order ->
                             HistoryRow(
                                 order = order,
-                                shapes = segmentedShapes(index, filtered.size),
-                                modifier = Modifier.animateItem(),
+                                shapes = segmentedShapes(index, day.orders.size),
+                                modifier = Modifier.animateItem().padding(horizontal = side),
                             )
                         }
                     }
@@ -257,6 +258,75 @@ fun HistoryScreen(
             }
         }
     }
+}
+
+/** What the rider owes the shop from these deliveries, or how many there were when they owe nothing. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HistoryHero(state: HistoryUiState, loadFailed: Boolean, onSelectPeriod: (HistoryPeriod) -> Unit, topInset: Dp) {
+    val spacing = FikaTheme.spacing
+    val summary = when {
+        state.returnedCount == 0 -> stringResource(Res.string.history_delivered, state.deliveredCount)
+        state.deliveredCount == 0 -> stringResource(Res.string.history_returned, state.returnedCount)
+        else -> stringResource(Res.string.history_delivered_returned, state.deliveredCount, state.returnedCount)
+    }
+    HeroBlock(Road.Bend, topInset, Modifier.heightIn(min = topInset + 208.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(Res.string.history_title),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            PeriodSelector(selected = state.period, today = state.today, onSelect = onSelectPeriod)
+        }
+        when {
+            state.loading -> LoadingIndicator(Modifier.size(56.dp), color = FikaTheme.hero.content)
+            loadFailed -> HeroHeadline(stringResource(Res.string.today_load_failed), maxSize = 40.sp)
+            state.cashToHandInKes > 0 -> {
+                Text(stringResource(Res.string.history_hand_in), style = MaterialTheme.typography.titleMedium)
+                HeroHeadline(formatKes(state.cashToHandInKes), maxLines = 1)
+                Text(summary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = spacing.xs))
+            }
+            else -> {
+                HeroHeadline(summary, maxSize = 48.sp)
+                Text(
+                    text = if (state.cashCollectedKes > 0) {
+                        stringResource(Res.string.history_cash_handed_in, formatKes(state.cashCollectedKes))
+                    } else {
+                        stringResource(Res.string.history_no_cash)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = spacing.xs),
+                )
+            }
+        }
+    }
+}
+
+/** The day, how many were delivered, and the cash still owed for it, so the days add up to the hero's amount. */
+@Composable
+private fun DayHeading(day: HistoryDay, today: LocalDate, modifier: Modifier = Modifier) {
+    val months = stringArrayResource(Res.array.months_short)
+    val date = day.date
+    val delivered = day.deliveredCount
+    SectionHeading(
+        title = when (date) {
+            null -> ""
+            today -> stringResource(Res.string.history_period_today)
+            today.minus(1, DateTimeUnit.DAY) -> stringResource(Res.string.history_period_yesterday)
+            else -> "${date.day} ${months[date.month.ordinal]}"
+        },
+        trailing = when {
+            day.cashToHandInKes > 0 -> stringResource(Res.string.history_day_hand_in, delivered, formatKes(day.cashToHandInKes))
+            day.cashKes > 0 -> stringResource(Res.string.history_day_handed_in, delivered, formatKes(day.cashKes))
+            else -> stringResource(Res.string.history_delivered, delivered)
+        },
+        modifier = modifier,
+    )
 }
 
 /**
@@ -597,6 +667,9 @@ private fun PeriodSelector(
         label = "period-chevron",
     )
 
+    val hero = FikaTheme.hero
+    val onHero = ButtonDefaults.buttonColors(containerColor = hero.road, contentColor = hero.content)
+
     Box(modifier = modifier) {
         SplitButtonLayout(
             leadingButton = {
@@ -605,6 +678,7 @@ private fun PeriodSelector(
                         if (selected is HistoryPeriod.DateRange) showCustomSheet = true
                         else menuExpanded = true
                     },
+                    colors = onHero,
                 ) {
                     SolarIcon(
                         icon = SolarIcons.Linear.Calendar,
@@ -623,6 +697,7 @@ private fun PeriodSelector(
                 SplitButtonDefaults.TonalTrailingButton(
                     checked = menuExpanded,
                     onCheckedChange = { menuExpanded = it },
+                    colors = onHero,
                     modifier = Modifier.semantics {
                         contentDescription = selectedLabel
                     },
@@ -729,24 +804,12 @@ private fun CustomTimeframeBottomSheetPreview() {
     }
 }
 
-/** Matches HistorySummary + FilterChips + 3 segmented HistoryRows while loading. */
+/** Matches FilterChips + 3 segmented HistoryRows while loading. */
 @Composable
 private fun HistorySkeleton(modifier: Modifier = Modifier) {
     val spacing = FikaTheme.spacing
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        // Summary placeholder
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.xxs),
-            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-        ) {
-            ShimmerBox(Modifier.width(64.dp).height(14.dp))
-            ShimmerBox(Modifier.width(120.dp).height(36.dp))
-            ShimmerBox(Modifier.width(96.dp).height(16.dp))
-        }
-
         // Filter chip placeholders
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
             ShimmerBox(Modifier.width(52.dp).height(32.dp), shape = FikaTheme.shapes.small)
@@ -769,7 +832,7 @@ private fun HistoryRowSkeleton(shape: RoundedCornerShape) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             Modifier
@@ -783,54 +846,6 @@ private fun HistoryRowSkeleton(shape: RoundedCornerShape) {
                 ShimmerBox(Modifier.width(140.dp).height(13.dp))
             }
             ShimmerBox(Modifier.width(76.dp).height(15.dp))
-        }
-    }
-}
-
-@Composable
-private fun HistorySummary(
-    deliveredCount: Int,
-    cashKes: Int,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val spacing = FikaTheme.spacing
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.xxs),
-        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-    ) {
-        if (cashKes > 0) {
-            Text(
-                text = stringResource(Res.string.history_stat_cash),
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-            )
-            Text(
-                text = formatKes(cashKes),
-                style = MaterialTheme.typography.displaySmall,
-                color = scheme.tertiary,
-            )
-            Text(
-                text = stringResource(Res.string.history_delivered_summary, deliveredCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = spacing.xs),
-            )
-        } else {
-            Text(
-                text = stringResource(Res.string.history_delivered_summary, deliveredCount),
-                style = MaterialTheme.typography.headlineLarge,
-                color = scheme.onSurface,
-            )
-            Text(
-                text = stringResource(Res.string.history_no_cash),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = spacing.xxs),
-            )
         }
     }
 }
@@ -849,20 +864,35 @@ private fun HistoryRow(order: ClosedOrder, shapes: ListItemShapes, modifier: Mod
         PaymentOutcome.Cancelled -> stringResource(Res.string.outcome_cancelled)
     }
 
+    val time = order.closedAt?.let { at ->
+        order.minutesTaken?.let { stringResource(Res.string.history_time_taken, timeLabel(at), it) } ?: timeLabel(at)
+    }
+
+    // Read-only: the row opens nothing, so it takes no taps.
     SegmentedListItem(
         onClick = {},
+        enabled = false,
         shapes = shapes,
         modifier = modifier,
-        colors = ListItemDefaults.segmentedColors(containerColor = scheme.surfaceContainer),
-        supportingContent = order.where?.let { place ->
-            { Text(place) }
+        colors = ListItemDefaults.segmentedColors(
+            disabledContainerColor = scheme.surfaceContainer,
+            disabledContentColor = scheme.onSurface,
+            disabledSupportingContentColor = scheme.onSurfaceVariant,
+        ),
+        supportingContent = {
+            Column {
+                order.where?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                order.items?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                time?.let { Text(it) }
+            }
         },
         trailingContent = {
-            Text(
-                text = outcomeText,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (order.outcome == PaymentOutcome.Cash) scheme.tertiary else scheme.onSurface,
-            )
+            when (order.outcome) {
+                PaymentOutcome.Cash -> MoneyPill(outcomeText, paid = false)
+                PaymentOutcome.PaidUpfront, PaymentOutcome.Mpesa -> MoneyPill(outcomeText, paid = true)
+                PaymentOutcome.NotPaid -> Pill(outcomeText, scheme.errorContainer, scheme.onErrorContainer)
+                PaymentOutcome.Returned, PaymentOutcome.Cancelled -> Pill(outcomeText, scheme.inverseSurface, scheme.inverseOnSurface)
+            }
         },
     ) {
         Text(displayName(order.customerFirstName), style = MaterialTheme.typography.titleMedium)
@@ -906,28 +936,76 @@ private fun HistoryEmptyState(
 
 private val sampleClosed = listOf(
     ClosedOrder(
-        id = "ord-00",
+        id = "1",
         status = OrderStatus.Delivered,
-        customerFirstName = "Mercy",
-        landmark = "Westgate, 2nd Floor",
+        customerFirstName = "Collins",
+        landmark = "Lanet, next to the Total petrol station",
         outcome = PaymentOutcome.Cash,
-        amountKes = 900,
+        amountKes = 1100,
+        cashHandedIn = false,
+        items = "1 cap, 1 belt",
+        closedAt = Instant.parse("2026-11-12T06:32:00Z"),
+        pickedUpAt = Instant.parse("2026-11-12T06:18:00Z"),
     ),
     ClosedOrder(
-        id = "ord-01",
+        id = "2",
+        status = OrderStatus.Returned,
+        customerFirstName = "Rose",
+        landmark = "Section 58, blue gate",
+        outcome = PaymentOutcome.Returned,
+        amountKes = 2900,
+        cashHandedIn = false,
+        items = "1 pair of heels",
+        closedAt = Instant.parse("2026-11-12T06:10:00Z"),
+        pickedUpAt = Instant.parse("2026-11-12T05:39:00Z"),
+    ),
+    ClosedOrder(
+        id = "3",
         status = OrderStatus.Delivered,
-        customerFirstName = "Faith",
-        landmark = "Sarit Centre",
-        outcome = PaymentOutcome.Mpesa,
-        amountKes = 750,
+        customerFirstName = "Ibrahim",
+        landmark = "Milimani",
+        outcome = PaymentOutcome.NotPaid,
+        amountKes = 2200,
+        cashHandedIn = false,
+        items = "1 pair of jeans",
+        closedAt = Instant.parse("2026-11-12T05:48:00Z"),
+        pickedUpAt = Instant.parse("2026-11-12T05:26:00Z"),
     ),
     ClosedOrder(
-        id = "ord-02",
+        id = "4",
+        status = OrderStatus.Delivered,
+        customerFirstName = "Samuel",
+        landmark = "Naka estate, block B",
+        outcome = PaymentOutcome.Mpesa,
+        amountKes = 3800,
+        cashHandedIn = false,
+        items = "2 shirts, 1 tie",
+        closedAt = Instant.parse("2026-11-12T05:06:00Z"),
+        pickedUpAt = Instant.parse("2026-11-12T04:50:00Z"),
+    ),
+    ClosedOrder(
+        id = "5",
+        status = OrderStatus.Delivered,
+        customerFirstName = "Wanjiru",
+        landmark = "Opposite Naivas Milimani",
+        outcome = PaymentOutcome.Cash,
+        amountKes = 3500,
+        cashHandedIn = true,
+        items = "2 dresses, 1 scarf",
+        closedAt = Instant.parse("2026-11-11T13:20:00Z"),
+        pickedUpAt = Instant.parse("2026-11-11T12:54:00Z"),
+    ),
+    ClosedOrder(
+        id = "6",
         status = OrderStatus.Delivered,
         customerFirstName = "Kevin",
-        landmark = "ABC Place",
+        landmark = "Kiamunyi",
         outcome = PaymentOutcome.PaidUpfront,
-        amountKes = 500,
+        amountKes = 1500,
+        cashHandedIn = false,
+        items = "1 denim jacket",
+        closedAt = Instant.parse("2026-11-10T11:05:00Z"),
+        pickedUpAt = Instant.parse("2026-11-10T10:46:00Z"),
     ),
 )
 
@@ -935,16 +1013,18 @@ private val sampleClosed = listOf(
 @Composable
 private fun HistoryScreenPreview() {
     FikaTheme {
-        HistoryScreen(
-            state = HistoryUiState(
-                today = LocalDate(2026, 11, 12),
-                loading = false,
-                orders = sampleClosed,
-            ),
-            onSelectPeriod = {},
-            onRefresh = {},
-            contentPadding = PaddingValues(0.dp),
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            HistoryScreen(
+                state = HistoryUiState(
+                    today = LocalDate(2026, 11, 12),
+                    loading = false,
+                    orders = sampleClosed,
+                ),
+                onSelectPeriod = {},
+                onRefresh = {},
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
     }
 }
 
@@ -952,15 +1032,47 @@ private fun HistoryScreenPreview() {
 @Composable
 private fun HistoryScreenLoadingPreview() {
     FikaTheme {
-        HistoryScreen(
-            state = HistoryUiState(
-                today = LocalDate(2026, 11, 12),
-                loading = true,
-                period = HistoryPeriod.Week,
-            ),
-            onSelectPeriod = {},
-            onRefresh = {},
-            contentPadding = PaddingValues(0.dp),
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            HistoryScreen(
+                state = HistoryUiState(
+                    today = LocalDate(2026, 11, 12),
+                    loading = true,
+                    period = HistoryPeriod.Week,
+                ),
+                onSelectPeriod = {},
+                onRefresh = {},
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun HistoryScreenDarkPreview() {
+    FikaTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            HistoryScreen(
+                state = HistoryUiState(today = LocalDate(2026, 11, 12), loading = false, period = HistoryPeriod.Week, orders = sampleClosed),
+                onSelectPeriod = {},
+                onRefresh = {},
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun HistoryScreenEmptyPreview() {
+    FikaTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            HistoryScreen(
+                state = HistoryUiState(today = LocalDate(2026, 11, 12), loading = false),
+                onSelectPeriod = {},
+                onRefresh = {},
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
     }
 }

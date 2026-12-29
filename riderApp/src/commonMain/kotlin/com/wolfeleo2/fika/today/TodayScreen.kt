@@ -455,7 +455,7 @@ private fun HeroActions(order: Order, height: Dp, primary: @Composable RowScope.
 }
 
 @Composable
-private fun SectionHeading(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
+internal fun SectionHeading(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     val spacing = FikaTheme.spacing
     Row(
         modifier.fillMaxWidth().padding(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.xs),

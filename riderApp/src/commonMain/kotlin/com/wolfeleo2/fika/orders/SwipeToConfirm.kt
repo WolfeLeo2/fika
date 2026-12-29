@@ -1,5 +1,9 @@
 package com.wolfeleo2.fika.orders
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -137,8 +141,13 @@ internal fun SwipeToConfirm(
             text = label,
             style = MaterialTheme.typography.titleMedium,
             color = scheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 17.sp, stepSize = 1.sp),
             modifier = Modifier
                 .align(Alignment.Center)
+                // Centred in the track to the right of the thumb, so the thumb never covers it.
+                .padding(start = Thumb + Pad * 2, end = Pad * 4)
                 .graphicsLayer { alpha = (1f - progress * 1.6f).coerceIn(0f, 1f) },
         )
         Box(

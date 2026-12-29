@@ -1,5 +1,18 @@
 package com.wolfeleo2.fika.orders
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.ui.semantics.heading
+import com.wolfeleo2.fika.LightStatusBarIcons
+import com.wolfeleo2.fika.theme.HeroBlock
+import com.wolfeleo2.fika.theme.HeroHeadline
+import com.wolfeleo2.fika.theme.Road
+import com.wolfeleo2.fika.theme.bigButtonShapes
+import com.wolfeleo2.fika.theme.segmentedShapes
+import io.github.wolfeleo2.solaricons.bold.Phone
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -46,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.toShape
 import androidx.compose.ui.semantics.contentDescription
@@ -167,14 +177,14 @@ fun OrderDetailScreen(
 ) {
     val order = state.order
     val gone = state.gone
-    val scheme = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    LightStatusBarIcons()
+    val hero = FikaTheme.hero
     val snackbar = remember { SnackbarHostState() }
     val errorText = state.error?.let { rpcErrorText(it) }
     LaunchedEffect(errorText) { errorText?.let { snackbar.showSnackbar(it) } }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = {
@@ -188,11 +198,12 @@ fun OrderDetailScreen(
                         SolarIcon(SolarIcons.Linear.AltArrowLeft, stringResource(Res.string.back))
                     }
                 },
+                // Same blue as the hero under it, so the two read as one block and the bar stays when the hero scrolls away.
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = scheme.surface,
-                    scrolledContainerColor = scheme.surfaceContainer,
+                    containerColor = hero.container,
+                    titleContentColor = hero.content,
+                    navigationIconContentColor = hero.content,
                 ),
-                scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -213,7 +224,7 @@ fun OrderDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.md),
                         modifier = Modifier.padding(FikaTheme.spacing.lg),
                     ) {
-                        Text(stringResource(Res.string.error_no_connection), style = MaterialTheme.typography.bodyLarge, color = scheme.error)
+                        Text(stringResource(Res.string.error_no_connection), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
                         Button(onClick = onRetry, shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight)) {
                             Text(stringResource(Res.string.action_try_again), style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
                         }
@@ -266,60 +277,68 @@ private fun OrderContent(
             .fillMaxSize()
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
+            .verticalScroll(rememberScrollState()),
     ) {
-        CustomerHeader(
-            order = order,
-            onCall = { order.customerPhone?.let { uriHandler.openUri("tel:$it") } },
-            // The in-progress route lives behind the bottom bar's Navigate; before that this previews it in Google Maps.
-            onDirections = if (order.status != OrderStatus.OnTheWay && order.hasDestination) {
-                { uriHandler.openDirections(order.destLat, order.destLng) }
-            } else null,
-        )
-        StatusProgress(order.status, Modifier.padding(top = spacing.md))
-
-        order.etaSeconds?.takeIf { order.status == OrderStatus.OnTheWay }?.let { eta ->
-            EtaRow(eta, order.distanceM, Modifier.padding(top = spacing.lg))
+        CustomerHero(order)
+        Column(
+            Modifier.padding(horizontal = spacing.md, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            StatusProgress(order.status)
+            if (state.offline) OfflineBanner()
+            if (order.status == OrderStatus.OnTheWay && !state.tracking) {
+                TrackingBanner(state.locationPermission, onResumeTracking, onOpenSettings)
+            }
+            if (!order.hasDestination) MissingDestinationBanner()
+            if (order.hasDestination) {
+                DeliveryMap(
+                    destLat = order.destLat!!,
+                    destLng = order.destLng!!,
+                    title = displayName(order.customerName),
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(FikaTheme.shapes.large),
+                )
+                // The in-progress route lives behind the bottom bar's Navigate; before that this previews it in Google Maps.
+                if (order.status != OrderStatus.OnTheWay) {
+                    FilledTonalButton(
+                        onClick = { uriHandler.openDirections(order.destLat, order.destLng) },
+                        shapes = bigButtonShapes(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        SolarIcon(SolarIcons.Linear.StreetsNavigation, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Text(
+                            stringResource(Res.string.action_google_maps),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = spacing.xs),
+                        )
+                    }
+                }
+            }
+            PaymentBlock(order)
+            ItemsToCarry(order.items)
+            order.riderNotes?.takeIf { it.isNotBlank() }?.let { RiderNotesCallout(it) }
         }
-        if (order.hasDestination) {
-            DeliveryMap(
-                destLat = order.destLat!!,
-                destLng = order.destLng!!,
-                title = displayName(order.customerName),
-                modifier = Modifier.padding(top = spacing.lg).fillMaxWidth().height(180.dp).clip(FikaTheme.shapes.large),
-            )
-        }
-        if (state.offline) OfflineBanner(Modifier.padding(top = spacing.md))
-        if (order.status == OrderStatus.OnTheWay && !state.tracking) {
-            TrackingBanner(state.locationPermission, onResumeTracking, onOpenSettings, Modifier.padding(top = spacing.md))
-        }
-        if (!order.hasDestination) MissingDestinationBanner(Modifier.padding(top = spacing.md))
-
-        OrderSummary(order, Modifier.padding(top = spacing.lg))
-        order.riderNotes?.takeIf { it.isNotBlank() }?.let { RiderNotesCallout(it, Modifier.padding(top = spacing.md)) }
     }
 }
 
+/** Who the order is for and where they are. While riding, how far away they are too. */
 @Composable
-private fun CustomerHeader(order: Order, onCall: () -> Unit, onDirections: (() -> Unit)?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
-        Column(Modifier.weight(1f)) {
-            Text(displayName(order.customerName), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            order.landmark?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            order.placeName?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+private fun CustomerHero(order: Order) {
+    HeroBlock(Road.Bend, topInset = 0.dp) {
+        HeroHeadline(displayName(order.customerName), Modifier.semantics { heading() })
+        order.etaSeconds?.takeIf { order.status == OrderStatus.OnTheWay }?.let { eta ->
+            val minutes = stringResource(Res.string.today_eta, etaMinutes(eta))
+            val away = order.distanceM?.let { stringResource(Res.string.distance_away, formatDistance(it)) }
+            Text(
+                text = listOfNotNull(minutes, away).joinToString(", "),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(top = FikaTheme.spacing.xs),
+            )
         }
-        onDirections?.let {
-            FilledTonalIconButton(onClick = it, modifier = Modifier.size(56.dp)) {
-                SolarIcon(SolarIcons.Linear.StreetsNavigation, stringResource(Res.string.action_google_maps), Modifier.size(24.dp))
-            }
+        order.landmark?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = FikaTheme.spacing.xs))
         }
-        FilledTonalIconButton(onClick = onCall, enabled = order.customerPhone != null, modifier = Modifier.size(56.dp)) {
-            SolarIcon(SolarIcons.Linear.Phone, stringResource(Res.string.action_call), Modifier.size(24.dp))
+        order.placeName?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = FikaTheme.spacing.xxs))
         }
     }
 }
@@ -403,27 +422,6 @@ private fun StatusProgress(status: OrderStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EtaRow(etaSeconds: Int, distanceM: Int?, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.Bottom) {
-        Text(etaMinutes(etaSeconds).toString(), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            text = " " + stringResource(Res.string.eta_minutes_unit),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(bottom = FikaTheme.spacing.xxs),
-        )
-        distanceM?.let {
-            Text(
-                text = stringResource(Res.string.distance_away, formatDistance(it)),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = FikaTheme.spacing.sm, bottom = FikaTheme.spacing.xxs),
-            )
-        }
-    }
-}
-
-@Composable
 private fun MissingDestinationBanner(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), shape = FikaTheme.shapes.medium, color = scheme.errorContainer, contentColor = scheme.onErrorContainer) {
@@ -438,38 +436,58 @@ private fun MissingDestinationBanner(modifier: Modifier = Modifier) {
     }
 }
 
-/** What to carry and what to collect, in one block: they are read together at the door. */
+/** The one number the rider needs at the door: amber to collect, green when there is nothing to collect. */
 @Composable
-private fun OrderSummary(order: Order, modifier: Modifier = Modifier) {
+private fun PaymentBlock(order: Order) {
     val scheme = MaterialTheme.colorScheme
     val collect = order.collectKes
-    Surface(modifier.fillMaxWidth(), shape = FikaTheme.shapes.large, color = scheme.surfaceContainerHigh, contentColor = scheme.onSurface) {
-        Column(Modifier.padding(FikaTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.md)) {
-            Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-                Text(stringResource(Res.string.detail_items), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                Text(order.items, style = MaterialTheme.typography.bodyLarge)
-            }
-            HorizontalDivider(color = scheme.outlineVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-                    Text(
-                        stringResource(if (collect != null) Res.string.detail_to_collect else Res.string.detail_payment),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    if (collect != null) {
-                        Text(formatKes(collect), style = MaterialTheme.typography.headlineSmall, color = scheme.tertiary)
-                    } else {
-                        Text(
-                            stringResource(if (order.paymentMode == PaymentMode.Prepaid) Res.string.outcome_paid_upfront else Res.string.detail_paid),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-                if (collect != null) {
-                    Text(stringResource(Res.string.detail_pay_on_delivery), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
-            }
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = FikaTheme.shapes.large,
+        color = if (collect != null) scheme.tertiaryContainer else FikaTheme.success.successContainer,
+        contentColor = if (collect != null) scheme.tertiary else FikaTheme.success.success,
+    ) {
+        Row(
+            Modifier.padding(horizontal = FikaTheme.spacing.lg, vertical = FikaTheme.spacing.md),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(if (collect != null) Res.string.detail_to_collect else Res.string.detail_payment),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = when {
+                    collect != null -> formatKes(collect)
+                    order.paymentMode == PaymentMode.Prepaid -> stringResource(Res.string.outcome_paid_upfront)
+                    else -> stringResource(Res.string.detail_paid)
+                },
+                style = if (collect != null) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ItemsToCarry(items: String) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
+        Text(
+            stringResource(Res.string.detail_carry),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = FikaTheme.spacing.xs, top = FikaTheme.spacing.xs).semantics { heading() },
+        )
+        SegmentedListItem(
+            onClick = {},
+            enabled = false,
+            shapes = segmentedShapes(0, 1),
+            colors = ListItemDefaults.segmentedColors(
+                disabledContainerColor = scheme.surfaceContainer,
+                disabledContentColor = scheme.onSurface,
+            ),
+        ) {
+            Text(items, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -478,7 +496,7 @@ private fun OrderSummary(order: Order, modifier: Modifier = Modifier) {
 private fun RiderNotesCallout(notes: String, modifier: Modifier = Modifier) {
     Surface(
         modifier.fillMaxWidth(),
-        shape = FikaTheme.shapes.medium,
+        shape = FikaTheme.shapes.large,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
@@ -492,6 +510,8 @@ private fun RiderNotesCallout(notes: String, modifier: Modifier = Modifier) {
     }
 }
 
+private val ActionHeight = 60.dp
+
 /** One primary action per status. Starting the delivery is a swipe, the rest are taps. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -504,59 +524,90 @@ private fun BottomActionSection(
     onDelivered: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val medium = ButtonDefaults.MediumContainerHeight
-    Surface(Modifier.fillMaxWidth().navigationBarsPadding(), color = scheme.surfaceContainer, contentColor = scheme.onSurface) {
+    val spacing = FikaTheme.spacing
+    val label = MaterialTheme.typography.titleLarge
+    Surface(Modifier.fillMaxWidth(), color = scheme.surfaceContainer, contentColor = scheme.onSurface) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = FikaTheme.spacing.md, vertical = FikaTheme.spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             when (order.status) {
-                OrderStatus.Assigned -> Button(
-                    onClick = onPickedUp,
-                    enabled = !state.busy,
-                    shapes = ButtonDefaults.shapesFor(medium),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = medium),
-                ) {
-                    if (state.busy) LoadingIndicator(Modifier.size(24.dp))
-                    else Text(stringResource(Res.string.action_picked_up), style = ButtonDefaults.textStyleFor(medium))
+                OrderStatus.Assigned -> ActionRow(order.customerPhone) {
+                    Button(
+                        onClick = onPickedUp,
+                        enabled = !state.busy,
+                        shapes = bigButtonShapes(),
+                        modifier = Modifier.weight(1f).heightIn(min = ActionHeight),
+                    ) {
+                        if (state.busy) LoadingIndicator(Modifier.size(24.dp))
+                        else Text(stringResource(Res.string.action_picked_up), style = label)
+                    }
                 }
                 OrderStatus.PickedUp -> {
-                    SwipeToConfirm(
-                        label = stringResource(Res.string.action_swipe_start),
-                        enabled = state.canStart || state.busy,
-                        busy = state.busy,
-                        onConfirm = onStartDelivery,
-                    )
+                    ActionRow(order.customerPhone) {
+                        SwipeToConfirm(
+                            label = stringResource(Res.string.action_swipe_start),
+                            enabled = state.canStart || state.busy,
+                            busy = state.busy,
+                            onConfirm = onStartDelivery,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Text(
                         text = stringResource(if (state.otherOnTheWay) Res.string.start_blocked else Res.string.action_start_delivery_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = FikaTheme.spacing.xs),
+                        modifier = Modifier.padding(horizontal = spacing.xs),
                     )
                 }
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
-                    FilledTonalButton(
-                        onClick = onNavigate,
-                        enabled = order.hasDestination,
-                        shapes = ButtonDefaults.shapesFor(medium),
-                        modifier = Modifier.weight(1f).heightIn(min = medium),
-                    ) {
-                        SolarIcon(SolarIcons.Linear.Plane, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = stringResource(Res.string.action_navigate),
-                            style = ButtonDefaults.textStyleFor(medium),
-                            modifier = Modifier.padding(start = FikaTheme.spacing.xs),
-                        )
+                else -> {
+                    ActionRow(order.customerPhone) {
+                        FilledTonalButton(
+                            onClick = onNavigate,
+                            enabled = order.hasDestination,
+                            shapes = bigButtonShapes(),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = scheme.primaryContainer,
+                                contentColor = scheme.onPrimaryContainer,
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = ActionHeight),
+                        ) {
+                            SolarIcon(SolarIcons.Bold.Plane, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Text(stringResource(Res.string.action_navigate), style = label, modifier = Modifier.padding(start = spacing.xs))
+                        }
                     }
                     Button(
                         onClick = onDelivered,
-                        shapes = ButtonDefaults.shapesFor(medium),
+                        shapes = bigButtonShapes(),
                         colors = ButtonDefaults.buttonColors(containerColor = FikaTheme.success.success, contentColor = FikaTheme.success.onSuccess),
-                        modifier = Modifier.weight(1.4f).heightIn(min = medium),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight),
                     ) {
-                        Text(stringResource(Res.string.action_delivered), style = ButtonDefaults.textStyleFor(medium))
+                        Text(stringResource(Res.string.action_delivered), style = label)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The status's main action with the call button beside it. No phone, no call button. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ActionRow(phone: String?, action: @Composable RowScope.() -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val primary = MaterialTheme.colorScheme.primary
+    Row(horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        action()
+        phone?.let {
+            OutlinedButton(
+                onClick = { uriHandler.openUri("tel:$it") },
+                shapes = bigButtonShapes(),
+                border = BorderStroke(2.dp, primary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = primary),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(ActionHeight),
+            ) {
+                SolarIcon(SolarIcons.Bold.Phone, stringResource(Res.string.action_call), Modifier.size(26.dp))
             }
         }
     }
@@ -624,6 +675,43 @@ private fun OrderDetailOnTheWayPreview() {
                     distanceM = 1200,
                 ),
                 tracking = true,
+            ),
+            onBack = {},
+            onRetry = {},
+            onPickedUp = {},
+            onStartDelivery = {},
+            onNavigate = {},
+            onDelivered = {},
+            onResumeTracking = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun OrderDetailPickedUpNoPinPreview() {
+    FikaTheme(darkTheme = true) {
+        OrderDetailScreen(
+            state = OrderDetailUiState(
+                loading = false,
+                order = Order(
+                    id = "ord-3",
+                    code = "0021",
+                    status = OrderStatus.PickedUp,
+                    customerName = "Esther Njoroge",
+                    customerPhone = "+254722334455",
+                    landmark = null,
+                    items = "1 handbag",
+                    paymentMode = PaymentMode.PayOnDelivery,
+                    paid = false,
+                    amountKes = 950,
+                    destLat = null,
+                    destLng = null,
+                    riderNotes = null,
+                    etaSeconds = null,
+                    distanceM = null,
+                ),
             ),
             onBack = {},
             onRetry = {},

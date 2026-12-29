@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -197,16 +196,12 @@ fun MainScreen(
             }
         }
 
-        if (tab == Tab.Today) {
-            // The blue block runs under the status bar, and its strip stays when the block scrolls away.
-            LightStatusBarIcons()
-            Box(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(insets.calculateTopPadding())
-                    .background(FikaTheme.hero.container),
-            )
-        } else {
-            TopScrim(insets.calculateTopPadding(), Modifier.align(Alignment.TopCenter))
-        }
+        // Every tab opens with a blue block under the status bar; this strip stays when the block scrolls away.
+        LightStatusBarIcons()
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(insets.calculateTopPadding())
+                .background(FikaTheme.hero.container),
+        )
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom))
 
         Column(
@@ -226,21 +221,6 @@ fun MainScreen(
             )
         }
     }
-}
-
-/**
- * Fades scrolling content out under the status bar so its icons stay legible, in place of an app bar.
- * Solid behind the system icons, then fading to clear.
- */
-@Composable
-private fun TopScrim(statusBarHeight: Dp, modifier: Modifier = Modifier) {
-    val surface = MaterialTheme.colorScheme.surface
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(statusBarHeight + 24.dp)
-            .background(Brush.verticalGradient(0f to surface, 0.6f to surface, 1f to surface.copy(alpha = 0f))),
-    )
 }
 
 /** Tracking runs while the rider is on another tab, so the delivery stays visible and one tap away. */

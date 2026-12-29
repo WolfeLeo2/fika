@@ -36,9 +36,27 @@ data class HistoryUiState(
     val orders: List<ClosedOrder> = emptyList(),
 ) {
     val deliveredCount: Int get() = orders.count { it.status == OrderStatus.Delivered }
-    val cashTotalKes: Int get() = orders.filter { it.outcome == PaymentOutcome.Cash }.sumOf { it.amountKes ?: 0 }
-    val mpesaTotalKes: Int get() = orders.filter { it.outcome == PaymentOutcome.Mpesa }.sumOf { it.amountKes ?: 0 }
+    val returnedCount: Int get() = orders.count { it.status == OrderStatus.Returned }
+    val cashCollectedKes: Int get() = orders.cashKes()
+
+    /** Cash from these deliveries the rider still holds: the shop hasn't confirmed receiving it. */
+    val cashToHandInKes: Int get() = orders.cashToHandInKes()
 }
+
+private fun List<ClosedOrder>.cashToHandInKes() = filterNot { it.cashHandedIn }.cashKes()
+
+private fun List<ClosedOrder>.cashKes() = filter { it.outcome == PaymentOutcome.Cash }.sumOf { it.amountKes ?: 0 }
+
+/** One Africa/Nairobi day of closed orders. [date] is null only if the server sent no closing time. */
+class HistoryDay(val date: LocalDate?, val orders: List<ClosedOrder>) {
+    val deliveredCount: Int get() = orders.count { it.status == OrderStatus.Delivered }
+    val cashKes: Int get() = orders.cashKes()
+    val cashToHandInKes: Int get() = orders.cashToHandInKes()
+}
+
+/** Groups by day, keeping the order the list came in (newest first). */
+fun List<ClosedOrder>.byDay(): List<HistoryDay> =
+    groupBy { it.closedAt?.toLocalDateTime(NairobiTime)?.date }.map { (date, orders) -> HistoryDay(date, orders) }
 
 class HistoryViewModel(
     private val repo: OrdersRepository,
@@ -62,7 +80,8 @@ class HistoryViewModel(
     /** Switch between Today, the last 7 days, or a custom DateRange. */
     fun selectPeriod(period: HistoryPeriod) {
         if (_state.value.period == period) return
-        _state.update { it.copy(period = period, loading = true) }
+        // Dropped, so a failed load can't show the old period's cash under the new period's name.
+        _state.update { it.copy(period = period, loading = true, orders = emptyList()) }
         load(period, showSpinner = false, showSkeleton = true)
     }
 

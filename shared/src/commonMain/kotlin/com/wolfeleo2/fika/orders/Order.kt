@@ -1,5 +1,7 @@
 package com.wolfeleo2.fika.orders
 
+import kotlin.time.Instant
+
 enum class OrderStatus(val db: String) {
     Assigned("assigned"), PickedUp("picked_up"), OnTheWay("on_the_way"),
     Delivered("delivered"), Returned("returned"), Cancelled("cancelled");
@@ -56,6 +58,18 @@ class ClosedOrder(
     val placeName: String? = null,
     /** The shop confirmed it received this order's cash, so the rider no longer holds it. */
     val cashHandedIn: Boolean = false,
+    val items: String? = null,
+    /** When it was delivered, returned or cancelled. */
+    val closedAt: Instant? = null,
+    val pickedUpAt: Instant? = null,
 ) {
     val where: String? get() = landmark?.takeIf { it.isNotBlank() } ?: placeName
+
+    /** Minutes from pick-up to the door, or null for an order that was cancelled or never picked up. */
+    val minutesTaken: Int? get() {
+        if (status == OrderStatus.Cancelled) return null
+        val from = pickedUpAt ?: return null
+        val to = closedAt ?: return null
+        return (to - from).inWholeMinutes.toInt().coerceAtLeast(1)
+    }
 }

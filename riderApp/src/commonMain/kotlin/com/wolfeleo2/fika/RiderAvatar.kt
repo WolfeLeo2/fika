@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,8 @@ fun RiderAvatar(
     showEditBadge: Boolean = false,
     isUploading: Boolean = false,
     onClick: (() -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
     val scheme = MaterialTheme.colorScheme
     val imageBitmap = remember(avatarBytes) {
@@ -54,8 +57,8 @@ fun RiderAvatar(
                 .then(if (ring) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier)
                 .then(if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier),
             shape = CircleShape,
-            color = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer,
+            color = containerColor,
+            contentColor = contentColor,
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 if (imageBitmap != null) {

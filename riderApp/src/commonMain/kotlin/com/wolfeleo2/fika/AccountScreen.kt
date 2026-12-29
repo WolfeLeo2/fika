@@ -1,5 +1,14 @@
 package com.wolfeleo2.fika
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.wolfeleo2.fika.theme.HeroBlock
+import com.wolfeleo2.fika.theme.HeroHeadline
+import com.wolfeleo2.fika.theme.Road
+import com.wolfeleo2.fika.theme.bigButtonShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +60,6 @@ import fika.riderapp.generated.resources.*
 import io.github.wolfeleo2.solaricons.linear.AltArrowDown
 import io.github.wolfeleo2.solaricons.linear.AltArrowRight
 import io.github.wolfeleo2.solaricons.linear.Bill
-import io.github.wolfeleo2.solaricons.linear.Card
-import io.github.wolfeleo2.solaricons.linear.Exit
 import io.github.wolfeleo2.solaricons.linear.MapPoint
 import io.github.wolfeleo2.solaricons.linear.Moon
 import io.github.wolfeleo2.solaricons.linear.Phone
@@ -71,18 +78,8 @@ private fun ThemeMode.labelRes(): StringResource = when (this) {
     ThemeMode.Dark -> Res.string.account_theme_dark
 }
 
-private data class AccountInfoItem(
-    val icon: SolarIcon,
-    val label: String,
-    val value: String,
-    val onClick: (() -> Unit)? = null,
-)
-
-/**
- * Pixel / Material 3 Expressive Account & Settings screen.
- * Centered identity header, segmented preference groups with an inline theme switcher,
- * shop details, and a confirmation sheet that warns before signing out during an active delivery.
- */
+/** Who is signed in and to which shop, the till number to read out, then settings and shop details. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountScreen(
     name: String?,
@@ -102,211 +99,58 @@ fun AccountScreen(
     onAvatarPick: (ByteArray) -> Unit = {},
     onOpenLocationSettings: () -> Unit = {},
 ) {
-    val uriHandler = LocalUriHandler.current
-    val shopSubtitle = buildString {
-        shop?.name?.takeIf { it.isNotBlank() }?.let { append(it) }
-        shop?.town?.takeIf { it.isNotBlank() }?.let {
-            if (isNotEmpty()) append(", ")
-            append(it)
-        }
-    }.takeIf { it.isNotBlank() }
-
-    AccountScreenContent(
-        name = name,
-        shopSubtitle = shopSubtitle,
-        themeMode = themeMode,
-        onThemeChange = onThemeChange,
-        onSignOut = onSignOut,
-        contentPadding = contentPadding,
-        locationPermission = locationPermission,
-        hasActiveDelivery = hasActiveDelivery,
-        avatarBytes = avatarBytes,
-        isUploadingAvatar = isUploadingAvatar,
-        onAvatarPick = onAvatarPick,
-        infoItems = buildList {
-            shop?.shopCode?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(SolarIcons.Linear.Shop, stringResource(Res.string.account_shop_code), it))
-            }
-            shop?.tillNumber?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(SolarIcons.Linear.Card, stringResource(Res.string.account_till_number), it))
-            }
-            shop?.paybillNumber?.takeIf { it.isNotBlank() }?.let { paybill ->
-                val paybillValue = shop.paybillAccount?.takeIf { it.isNotBlank() }
-                    ?.let { "$paybill, Acc $it" } ?: paybill
-                add(
-                    AccountInfoItem(
-                        SolarIcons.Linear.Bill,
-                        stringResource(Res.string.account_paybill),
-                        paybillValue
-                    )
-                )
-            }
-            shop?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
-                add(
-                    AccountInfoItem(
-                        icon = SolarIcons.Linear.Phone,
-                        label = stringResource(Res.string.account_call_shop),
-                        value = phone,
-                        onClick = { uriHandler.openUri("tel:$phone") },
-                    ),
-                )
-            }
-            appVersion?.takeIf { it.isNotBlank() }?.let {
-                add(
-                    AccountInfoItem(
-                        SolarIcons.Linear.Smartphone,
-                        stringResource(Res.string.account_app_version),
-                        it
-                    )
-                )
-            }
-            if (canCheckUpdates) {
-                val release = (updateState as? UpdateState.Available)?.release
-                add(
-                    AccountInfoItem(
-                        SolarIcons.Linear.Smartphone,
-                        stringResource(Res.string.account_updates),
-                        when (updateState) {
-                            UpdateState.Idle -> ""
-                            UpdateState.Checking -> stringResource(Res.string.account_updates_checking)
-                            UpdateState.UpToDate -> stringResource(Res.string.account_updates_latest)
-                            UpdateState.Failed -> stringResource(Res.string.account_updates_failed)
-                            is UpdateState.Available -> stringResource(Res.string.account_updates_available, updateState.release.version)
-                        },
-                        onClick = { if (release != null) uriHandler.openUri(release.url) else onCheckUpdates() },
-                    ),
-                )
-            }
-        },
-        onOpenLocationSettings = onOpenLocationSettings,
-    )
-}
-
-/**
- * Overload accepting basic string properties, for previews or simplified callers.
- */
-@Composable
-fun AccountScreen(
-    name: String?,
-    shop: String?,
-    themeMode: ThemeMode,
-    onThemeChange: (ThemeMode) -> Unit,
-    onSignOut: () -> Unit,
-    contentPadding: PaddingValues,
-    locationPermission: Boolean = true,
-    hasActiveDelivery: Boolean = false,
-    shopCode: String? = null,
-    appVersion: String? = null,
-    avatarBytes: ByteArray? = null,
-    isUploadingAvatar: Boolean = false,
-    onAvatarPick: (ByteArray) -> Unit = {},
-    onOpenLocationSettings: () -> Unit = {},
-) {
-    AccountScreenContent(
-        name = name,
-        shopSubtitle = shop,
-        themeMode = themeMode,
-        onThemeChange = onThemeChange,
-        onSignOut = onSignOut,
-        contentPadding = contentPadding,
-        locationPermission = locationPermission,
-        hasActiveDelivery = hasActiveDelivery,
-        avatarBytes = avatarBytes,
-        isUploadingAvatar = isUploadingAvatar,
-        onAvatarPick = onAvatarPick,
-        infoItems = buildList {
-            shopCode?.takeIf { it.isNotBlank() }?.let {
-                add(AccountInfoItem(SolarIcons.Linear.Shop, stringResource(Res.string.account_shop_code), it))
-            }
-            appVersion?.takeIf { it.isNotBlank() }?.let {
-                add(
-                    AccountInfoItem(
-                        SolarIcons.Linear.Smartphone,
-                        stringResource(Res.string.account_app_version),
-                        it
-                    )
-                )
-            }
-        },
-        onOpenLocationSettings = onOpenLocationSettings,
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AccountScreenContent(
-    name: String?,
-    shopSubtitle: String?,
-    themeMode: ThemeMode,
-    onThemeChange: (ThemeMode) -> Unit,
-    onSignOut: () -> Unit,
-    contentPadding: PaddingValues,
-    locationPermission: Boolean,
-    hasActiveDelivery: Boolean,
-    avatarBytes: ByteArray?,
-    isUploadingAvatar: Boolean,
-    onAvatarPick: (ByteArray) -> Unit,
-    infoItems: List<AccountInfoItem>,
-    onOpenLocationSettings: () -> Unit,
-) {
     val spacing = FikaTheme.spacing
     val scheme = MaterialTheme.colorScheme
+    val uriHandler = LocalUriHandler.current
     var showSignOutSheet by rememberSaveable { mutableStateOf(false) }
     val pickAvatar = rememberAvatarPicker(onAvatarPick)
+    val row = Modifier.padding(horizontal = spacing.md)
 
     LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(
-            start = spacing.md,
-            end = spacing.md,
-            top = contentPadding.calculateTopPadding() + spacing.sm,
-            bottom = contentPadding.calculateBottomPadding() + spacing.lg,
-        ),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        item(key = "header") {
-            Text(
-                text = stringResource(Res.string.account_title),
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-                color = scheme.onSurface,
-            )
-        }
-
-        // Centered identity block with clickable avatar
-        item(key = "identity") {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = spacing.xs, bottom = spacing.xxs),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(spacing.xs),
-            ) {
-                RiderAvatar(
-                    initials = initials(name),
-                    size = 80.dp,
-                    avatarBytes = avatarBytes,
-                    showEditBadge = true,
-                    isUploading = isUploadingAvatar,
-                    onClick = pickAvatar,
+        item(key = "hero") {
+            HeroBlock(Road.Bend, contentPadding.calculateTopPadding()) {
+                Text(
+                    stringResource(Res.string.account_title),
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_rider_fallback),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = scheme.onSurface,
+                Row(
+                    Modifier.padding(top = spacing.xl),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RiderAvatar(
+                        initials = initials(name),
+                        size = 80.dp,
+                        avatarBytes = avatarBytes,
+                        showEditBadge = true,
+                        isUploading = isUploadingAvatar,
+                        onClick = pickAvatar,
+                        // White on the blue block: the pale blue default disappears into it in dark mode.
+                        containerColor = FikaTheme.hero.content,
+                        contentColor = FikaTheme.hero.container,
                     )
-                    shopSubtitle?.takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
+                    Column(Modifier.weight(1f)) {
+                        HeroHeadline(name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_rider_fallback), maxSize = 36.sp)
+                        val shopLine = listOfNotNull(shop?.name, shop?.town).filter { it.isNotBlank() }.joinToString(", ")
+                        if (shopLine.isNotEmpty()) {
+                            Text(shopLine, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = spacing.xxs))
+                        }
                     }
                 }
             }
         }
 
-        // Group 1: Preferences (Theme + Location access)
+        shop?.tillNumber?.takeIf { it.isNotBlank() }?.let { till ->
+            item(key = "till") { TillCard(till, row) }
+        }
+
         item(key = "preferences") {
-            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+            Column(row, verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                 ThemePreferenceRow(
                     themeMode = themeMode,
                     onThemeChange = onThemeChange,
@@ -320,43 +164,62 @@ private fun AccountScreenContent(
             }
         }
 
-        // Group 2: Shop & app metadata (only rendered when values are supplied)
-        if (infoItems.isNotEmpty()) {
-            item(key = "meta") {
-                Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-                    infoItems.forEachIndexed { index, item ->
-                        InfoRow(
-                            icon = item.icon,
-                            label = item.label,
-                            value = item.value,
-                            shapes = segmentedShapes(index = index, count = infoItems.size),
-                            onClick = item.onClick,
-                        )
+        val shopRows: List<@Composable (ListItemShapes) -> Unit> = buildList {
+            shop?.shopCode?.takeIf { it.isNotBlank() }?.let { code ->
+                add { InfoRow(SolarIcons.Linear.Shop, stringResource(Res.string.account_shop_code), code, it) }
+            }
+            shop?.paybillNumber?.takeIf { it.isNotBlank() }?.let { paybill ->
+                val value = shop.paybillAccount?.takeIf { it.isNotBlank() }?.let { "$paybill, Acc $it" } ?: paybill
+                add { InfoRow(SolarIcons.Linear.Bill, stringResource(Res.string.account_paybill), value, it) }
+            }
+            shop?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                add {
+                    InfoRow(SolarIcons.Linear.Phone, stringResource(Res.string.account_call_shop), phone, it) {
+                        uriHandler.openUri("tel:$phone")
                     }
                 }
             }
         }
-
-        // Separated destructive action
-        item(key = "sign-out") {
-            Surface(
-                onClick = { showSignOutSheet = true },
-                modifier = Modifier.fillMaxWidth().padding(top = spacing.xs),
-                shape = FikaTheme.shapes.large,
-                color = scheme.surfaceContainer,
-                contentColor = scheme.error,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SolarIcon(SolarIcons.Linear.Exit, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(
-                        text = stringResource(Res.string.account_sign_out),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+        if (shopRows.isNotEmpty()) {
+            item(key = "shop") {
+                Column(row, verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                    shopRows.forEachIndexed { index, content -> content(segmentedShapes(index, shopRows.size)) }
                 }
+            }
+        }
+
+        if (canCheckUpdates) {
+            item(key = "updates") {
+                val release = (updateState as? UpdateState.Available)?.release
+                InfoRow(
+                    icon = SolarIcons.Linear.Smartphone,
+                    label = stringResource(Res.string.account_updates),
+                    value = when (updateState) {
+                        UpdateState.Idle -> appVersion?.let { stringResource(Res.string.account_version, it) }.orEmpty()
+                        UpdateState.Checking -> stringResource(Res.string.account_updates_checking)
+                        UpdateState.UpToDate -> stringResource(Res.string.account_updates_latest)
+                        UpdateState.Failed -> stringResource(Res.string.account_updates_failed)
+                        is UpdateState.Available -> stringResource(Res.string.account_updates_available, updateState.release.version)
+                    },
+                    shapes = segmentedShapes(0, 1),
+                    modifier = row,
+                ) { if (release != null) uriHandler.openUri(release.url) else onCheckUpdates() }
+            }
+        } else if (!appVersion.isNullOrBlank()) {
+            item(key = "version") {
+                InfoRow(SolarIcons.Linear.Smartphone, stringResource(Res.string.account_app_version), appVersion, segmentedShapes(0, 1), row)
+            }
+        }
+
+        item(key = "sign-out") {
+            OutlinedButton(
+                onClick = { showSignOutSheet = true },
+                shapes = bigButtonShapes(),
+                border = BorderStroke(2.dp, scheme.error),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error),
+                modifier = row.fillMaxWidth().heightIn(min = 60.dp),
+            ) {
+                Text(stringResource(Res.string.account_sign_out), style = MaterialTheme.typography.titleLarge)
             }
         }
     }
@@ -370,6 +233,30 @@ private fun AccountScreenContent(
                 onSignOut()
             },
         )
+    }
+}
+
+/** Read out loud to customers paying by M-Pesa, so it is the largest thing under the hero. */
+@Composable
+private fun TillCard(till: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = FikaTheme.shapes.large,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = FikaTheme.spacing.lg, vertical = FikaTheme.spacing.md).semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.account_till_number), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.account_till_hint), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(till, style = MaterialTheme.typography.displaySmall)
+        }
     }
 }
 
@@ -396,8 +283,8 @@ private fun ThemePreferenceRow(
                         ThemeMode.System -> SolarIcons.Linear.Sun
                     },
                     contentDescription = null,
-                    primaryColor = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    primaryColor = scheme.primary,
+                    modifier = Modifier.size(24.dp),
                 )
             },
             supportingContent = {
@@ -475,8 +362,8 @@ private fun LocationAccessRow(
             SolarIcon(
                 icon = SolarIcons.Linear.MapPoint,
                 contentDescription = null,
-                primaryColor = if (locationPermission) scheme.onSurfaceVariant else scheme.error,
-                modifier = Modifier.size(20.dp),
+                primaryColor = if (locationPermission) scheme.primary else scheme.error,
+                modifier = Modifier.size(24.dp),
             )
         },
         supportingContent = {
@@ -511,6 +398,7 @@ private fun InfoRow(
     label: String,
     value: String,
     shapes: ListItemShapes,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -518,43 +406,32 @@ private fun InfoRow(
         onClick = onClick ?: {},
         enabled = onClick != null,
         shapes = shapes,
+        modifier = modifier,
         colors = ListItemDefaults.segmentedColors(
             containerColor = scheme.surfaceContainer,
             disabledContainerColor = scheme.surfaceContainer,
             disabledContentColor = scheme.onSurface,
-            disabledLeadingContentColor = scheme.onSurfaceVariant,
-            disabledTrailingContentColor = scheme.onSurfaceVariant,
+            disabledLeadingContentColor = scheme.primary,
+            disabledSupportingContentColor = scheme.onSurfaceVariant,
         ),
         leadingContent = {
-            SolarIcon(
-                icon = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                primaryColor = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
-            )
+            SolarIcon(icon = icon, contentDescription = null, primaryColor = scheme.primary, modifier = Modifier.size(24.dp))
         },
-        trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (onClick != null) scheme.primary else scheme.onSurfaceVariant,
+        supportingContent = if (value.isEmpty()) null else {
+            { Text(value) }
+        },
+        trailingContent = if (onClick == null) null else {
+            {
+                SolarIcon(
+                    icon = SolarIcons.Linear.AltArrowRight,
+                    contentDescription = null,
+                    primaryColor = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
-                if (onClick != null) {
-                    SolarIcon(
-                        icon = SolarIcons.Linear.AltArrowRight,
-                        contentDescription = null,
-                        primaryColor = scheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
         },
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        Text(text = label, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -631,24 +508,26 @@ private fun SignOutConfirmationSheet(
 @Composable
 private fun AccountScreenPreview() {
     FikaTheme {
-        AccountScreen(
-            name = "Leo Munene",
-            shop = ShopInfo(
-                name = "Fika Roastery",
-                phone = "+254712345678",
-                tillNumber = "584920",
-                paybillNumber = "522522",
-                paybillAccount = "123456",
-                shopCode = "FIKA01",
-                town = "Nakuru",
-            ),
-            themeMode = ThemeMode.System,
-            onThemeChange = {},
-            onSignOut = {},
-            contentPadding = PaddingValues(0.dp),
-            locationPermission = true,
-            hasActiveDelivery = false,
-            appVersion = "1.0.0",
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            AccountScreen(
+                name = "Leo Munene",
+                shop = ShopInfo(
+                    name = "Fika Roastery",
+                    phone = "+254712345678",
+                    tillNumber = "584920",
+                    paybillNumber = "522522",
+                    paybillAccount = "123456",
+                    shopCode = "FIKA01",
+                    town = "Nakuru",
+                ),
+                themeMode = ThemeMode.System,
+                onThemeChange = {},
+                onSignOut = {},
+                contentPadding = PaddingValues(0.dp),
+                locationPermission = true,
+                hasActiveDelivery = false,
+                appVersion = "1.0.0",
+            )
+        }
     }
 }

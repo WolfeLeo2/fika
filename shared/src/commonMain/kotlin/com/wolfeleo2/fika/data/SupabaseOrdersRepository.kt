@@ -72,6 +72,9 @@ private class ClosedDto(
     @SerialName("payment_method") val paymentMethod: String? = null,
     @SerialName("amount_kes") val amountKes: Int? = null,
     @SerialName("cash_received_at") val cashReceivedAt: String? = null,
+    val items: String? = null,
+    @SerialName("closed_at") val closedAt: String? = null,
+    @SerialName("picked_up_at") val pickedUpAt: String? = null,
 )
 
 @Serializable
@@ -127,7 +130,7 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
 
     override suspend fun closedSince(since: Instant, until: Instant?): Result<List<ClosedOrder>> = result {
         supabase.from("rider_history")
-            .select(Columns.raw("id, status, customer_first_name, landmark, place_name, payment_mode, payment_status, payment_method, amount_kes, cash_received_at")) {
+            .select(Columns.raw("id, status, customer_first_name, landmark, place_name, payment_mode, payment_status, payment_method, amount_kes, cash_received_at, items, closed_at, picked_up_at")) {
                 filter {
                     isIn("status", CLOSED)
                     gte("closed_at", since.toString())
@@ -154,6 +157,9 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
                     },
                     amountKes = it.amountKes,
                     cashHandedIn = it.cashReceivedAt != null,
+                    items = it.items,
+                    closedAt = it.closedAt?.let(Instant::parse),
+                    pickedUpAt = it.pickedUpAt?.let(Instant::parse),
                 )
             }
     }
