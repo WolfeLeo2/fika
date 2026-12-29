@@ -194,8 +194,9 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
             if (order != null) {
                 TripSheet(
                     order = order,
-                    trip = trip,
+                    trip = trip.takeIf { unavailable == null },
                     arrived = arrived,
+                    unavailable = unavailable != null,
                     expanded = expanded,
                     navBar = navBar,
                     onToggle = toggle,
@@ -270,8 +271,9 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
             }
             if (order != null) {
                 TurnBanner(
-                    guidance = guidance,
+                    guidance = guidance.takeIf { unavailable == null },
                     arrived = arrived,
+                    unavailable = unavailable != null,
                     fallbackName = displayName(order.customerName),
                     slim = bannerSlim,
                     stepsOpen = stepsOpen,
@@ -293,6 +295,7 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
 private fun TurnBanner(
     guidance: NavGuidance?,
     arrived: Boolean,
+    unavailable: Boolean,
     fallbackName: String,
     slim: Boolean,
     stepsOpen: Boolean,
@@ -312,6 +315,7 @@ private fun TurnBanner(
         else guidance.distanceToStepMeters?.takeIf { it >= 10 }?.let { formatDistance(it) }
     val road = when {
         arrived -> stringResource(Res.string.nav_arrived_title)
+        unavailable -> deliveringTo // the panel under the banner says what went wrong
         guidance == null -> stringResource(Res.string.nav_starting)
         guidance.rerouting -> stringResource(Res.string.nav_rerouting)
         else -> guidance.step.road ?: deliveringTo
@@ -425,6 +429,7 @@ private fun TripSheet(
     order: Order,
     trip: RemainingTrip?,
     arrived: Boolean,
+    unavailable: Boolean,
     expanded: Boolean,
     navBar: Dp,
     onToggle: () -> Unit,
@@ -451,6 +456,8 @@ private fun TripSheet(
                         SolarIcon(SolarIcons.Bold.Box, contentDescription = null, modifier = Modifier.size(20.dp), primaryColor = scheme.onSurfaceVariant)
                         Text(formatDistance(trip.meters), style = MaterialTheme.typography.headlineSmall)
                     }
+                    // Navigation failed: only the "Delivering to" line below applies.
+                    unavailable -> Unit
                     else -> Text(stringResource(Res.string.nav_starting), style = MaterialTheme.typography.titleMedium)
                 }
                 Text(
