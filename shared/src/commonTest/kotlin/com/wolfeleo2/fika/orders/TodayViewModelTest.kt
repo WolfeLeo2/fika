@@ -18,8 +18,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private fun order(id: String, status: OrderStatus, mode: PaymentMode = PaymentMode.PayOnDelivery, paid: Boolean = false, kes: Int? = 1000) =
-    Order(id, id, status, "Ann Lee", "0700", "Near the shop", "shirt", mode, paid, kes, -0.3, 36.0, null, null, null)
+private fun order(id: String, status: OrderStatus, mode: PaymentMode = PaymentMode.PayOnDelivery, paid: Boolean = false, kes: Int? = 1000, lat: Double? = -0.3) =
+    Order(id, id, status, "Ann Lee", "0700", "Near the shop", "shirt", mode, paid, kes, lat, 36.0, null, null, null)
 
 private class FakeOrders : OrdersRepository {
     var open: Result<List<Order>> = Result.success(emptyList())
@@ -64,6 +64,30 @@ class TodayViewModelTest {
         assertEquals(3, s.toDeliver)
         assertEquals(5700, s.toCollectKes)
         assertFalse(s.loading)
+    }
+
+    @Test
+    fun nextIsTheFirstBagOrderWithALocationAndLeavesTheOthersInTheBag() {
+        val s = TodayUiState(
+            loading = false,
+            orders = listOf(
+                order("shop", OrderStatus.Assigned),
+                order("noPin", OrderStatus.PickedUp, lat = null),
+                order("pin", OrderStatus.PickedUp),
+            ),
+        )
+        assertEquals("pin", s.next?.id)
+        assertEquals(listOf("noPin"), s.inBag.map { it.id })
+        assertEquals(listOf("shop"), s.atShop.map { it.id })
+        assertEquals("noPin", s.copy(orders = s.orders.dropLast(1)).next?.id)
+    }
+
+    @Test
+    fun nothingIsSuggestedWhileADeliveryIsOnTheWayOrTheBagIsEmpty() {
+        val riding = TodayUiState(orders = listOf(order("way", OrderStatus.OnTheWay), order("bag", OrderStatus.PickedUp)))
+        assertEquals(null, riding.next)
+        assertEquals(listOf("bag"), riding.inBag.map { it.id })
+        assertEquals(null, TodayUiState(orders = listOf(order("shop", OrderStatus.Assigned))).next)
     }
 
     @Test
@@ -125,7 +149,6 @@ class TodayViewModelTest {
         val s = vm.state.value
         assertEquals(3100, s.cashKes)
         assertEquals(1800, s.mpesaKes)
-        assertEquals(5, s.dayTotal) // 4 delivered + 1 open; the return doesn't count
         assertEquals("Thursday 12 November", s.dateLabel)
     }
 

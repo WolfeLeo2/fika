@@ -50,7 +50,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private data object MainKey : NavKey
 
 @Serializable
-private data class OrderKey(val id: String) : NavKey
+private data class OrderKey(val id: String, /** Start the delivery as soon as the order is loaded. */ val start: Boolean = false) : NavKey
 
 @Serializable
 private data class NavigateKey(val id: String) : NavKey
@@ -136,10 +136,18 @@ fun AppNav() {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<MainKey> { MainScreen(snackbar, onOpenOrder = { backStack.add(OrderKey(it)) }) }
+            entry<MainKey> {
+                MainScreen(
+                    snackbar,
+                    onOpenOrder = { backStack.add(OrderKey(it)) },
+                    onStartDelivery = { backStack.add(OrderKey(it, start = true)) },
+                    onNavigate = { backStack.add(NavigateKey(it)) },
+                )
+            }
             entry<OrderKey>(metadata = modalReturn) { key ->
                 OrderDetailRoute(
                     orderId = key.id,
+                    startNow = key.start,
                     onBack = back,
                     onDelivered = { backStack.add(CollectKey(key.id)) },
                     onNavigate = { backStack.add(NavigateKey(key.id)) },

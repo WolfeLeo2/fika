@@ -10,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 object FikaTheme {
     val success: SuccessColors
         @Composable get() = LocalSuccessColors.current
+    val hero: HeroColors
+        @Composable get() = LocalHeroColors.current
     val spacing: FikaSpacing
         @Composable get() = LocalFikaSpacing.current
     val shapes: FikaShapes
@@ -22,7 +24,10 @@ fun FikaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalSuccessColors provides if (darkTheme) DarkSuccess else LightSuccess) {
+    CompositionLocalProvider(
+        LocalSuccessColors provides if (darkTheme) DarkSuccess else LightSuccess,
+        LocalHeroColors provides if (darkTheme) DarkHero else LightHero,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
             motionScheme = MotionScheme.expressive(),

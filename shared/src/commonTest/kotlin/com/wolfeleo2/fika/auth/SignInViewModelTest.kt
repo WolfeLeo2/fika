@@ -60,6 +60,17 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun failedLookupCanBeRetriedWithoutRetypingTheCode() {
+        val auth = FakeAuth(lookup = ShopLookup.NetworkError)
+        val vm = vm(auth, FakeStore("K7Q2MX"))
+        assertEquals(ShopState.NetworkError, vm.state.value.shop)
+        auth.lookup = ShopLookup.Found(Shop("Amani", null, ShopStatus.Active))
+        vm.onRetryShop()
+        assertIs<ShopState.Found>(vm.state.value.shop)
+        assertTrue(vm.state.value.rememberedShop)
+    }
+
+    @Test
     fun suspendedShopBlocksSignIn() {
         val vm = vm(FakeAuth(lookup = ShopLookup.Found(Shop("Amani", null, ShopStatus.Suspended))))
         vm.onShopCodeChange("K7Q2MX")

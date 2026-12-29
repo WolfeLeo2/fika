@@ -15,7 +15,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -28,6 +27,7 @@ import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.Waypoint
+import com.wolfeleo2.fika.LightStatusBarIcons
 import com.wolfeleo2.fika.tracking.NavigationProgress
 
 /** The key the manifest placeholder fills in from local.properties (`maps.apiKey`). Blank means not set up. */
@@ -111,12 +111,7 @@ actual fun InAppNavigationView(
     SideEffect { navView.setForceNightMode(if (darkTheme) ForceNightMode.FORCE_NIGHT else ForceNightMode.FORCE_DAY) }
 
     // The banner above the map is near black in both themes, so the status bar needs light icons while this shows.
-    DisposableEffect(activity) {
-        val controller = WindowCompat.getInsetsController(activity!!.window, activity.window.decorView)
-        val previous = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = false
-        onDispose { controller.isAppearanceLightStatusBars = previous }
-    }
+    LightStatusBarIcons()
 
     // The view needs the host's lifecycle forwarded by hand.
     DisposableEffect(lifecycle, navView) {

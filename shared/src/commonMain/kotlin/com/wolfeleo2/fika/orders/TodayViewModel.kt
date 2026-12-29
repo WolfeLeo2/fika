@@ -26,11 +26,18 @@ data class TodayUiState(
 ) {
     val onTheWay: Order? get() = orders.firstOrNull { it.status == OrderStatus.OnTheWay }
     val upNext: List<Order> get() = orders.filter { it.status != OrderStatus.OnTheWay }
+    /**
+     * What to suggest while nothing is on the way: the first order in the bag the rider can navigate to,
+     * else the first in the bag (they need to call for a location).
+     */
+    val next: Order? get() = if (onTheWay != null) null else upNext.filter { it.status == OrderStatus.PickedUp }
+        .let { bag -> bag.firstOrNull { it.hasDestination } ?: bag.firstOrNull() }
+    /** Picked up and waiting, without the order already shown as [next]. */
+    val inBag: List<Order> get() = next.let { n -> upNext.filter { it.status == OrderStatus.PickedUp && it.id != n?.id } }
+    val atShop: List<Order> get() = upNext.filter { it.status == OrderStatus.Assigned }
     val toDeliver: Int get() = orders.size
     val toCollectKes: Int get() = orders.sumOf { it.collectKes ?: 0 }
     val deliveredCount: Int get() = closedToday.count { it.status == OrderStatus.Delivered }
-    /** Everything the rider has had today: delivered so far plus what is still open. */
-    val dayTotal: Int get() = deliveredCount + orders.size
     /** Cash from today the rider still holds; drops once the shop marks it received. */
     val cashKes: Int get() = closedToday.filter { it.outcome == PaymentOutcome.Cash && !it.cashHandedIn }.sumOf { it.amountKes ?: 0 }
     val mpesaKes: Int get() = closedToday.filter { it.outcome == PaymentOutcome.Mpesa }.sumOf { it.amountKes ?: 0 }

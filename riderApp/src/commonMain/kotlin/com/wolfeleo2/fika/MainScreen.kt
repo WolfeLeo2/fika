@@ -112,6 +112,8 @@ private val ChipClearance = 56.dp
 fun MainScreen(
     snackbarHostState: SnackbarHostState,
     onOpenOrder: (String) -> Unit,
+    onStartDelivery: (String) -> Unit,
+    onNavigate: (String) -> Unit,
     viewModel: MainViewModel = koinViewModel(),
     // Held here as well as in Today/History, so the active delivery stays known on every tab.
     todayViewModel: TodayViewModel = koinViewModel(),
@@ -158,8 +160,11 @@ fun MainScreen(
             when (current) {
                 Tab.Today -> TodayRoute(
                     shopName = shop?.name,
-                    shopLogo = shop?.logoBytes,
+                    riderName = name,
                     onOpenOrder = onOpenOrder,
+                    onStartDelivery = onStartDelivery,
+                    onNavigate = onNavigate,
+                    onOpenHistory = { tab = Tab.History },
                     contentPadding = contentPadding,
                     viewModel = todayViewModel,
                 )
@@ -192,7 +197,16 @@ fun MainScreen(
             }
         }
 
-        TopScrim(insets.calculateTopPadding(), Modifier.align(Alignment.TopCenter))
+        if (tab == Tab.Today) {
+            // The blue block runs under the status bar, and its strip stays when the block scrolls away.
+            LightStatusBarIcons()
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(insets.calculateTopPadding())
+                    .background(FikaTheme.hero.container),
+            )
+        } else {
+            TopScrim(insets.calculateTopPadding(), Modifier.align(Alignment.TopCenter))
+        }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom))
 
         Column(
@@ -318,12 +332,12 @@ private fun SeamlessNavItem(
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(tab.label)
     val pillColor by animateColorAsState(
-        targetValue = if (selected && tab != Tab.Account) scheme.surfaceContainerHigh else Color.Transparent,
+        targetValue = if (selected && tab != Tab.Account) scheme.primaryContainer else Color.Transparent,
         animationSpec = tween(150),
         label = "nav-pill",
     )
     val iconColor by animateColorAsState(
-        targetValue = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
         animationSpec = tween(150),
         label = "nav-icon",
     )

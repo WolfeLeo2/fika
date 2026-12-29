@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun OrderDetailRoute(
     orderId: String,
+    startNow: Boolean,
     onBack: () -> Unit,
     onDelivered: () -> Unit,
     onNavigate: () -> Unit,
@@ -97,6 +99,18 @@ fun OrderDetailRoute(
     val permissions = rememberTrackingPermissions()
     var askReason by remember { mutableStateOf(false) }
     var askBattery by remember { mutableStateOf(false) }
+
+    // Location is asked for on the first Start delivery, with a reason. Declining never blocks the delivery.
+    val start = { if (permissions.hasLocation()) viewModel.startDelivery() else askReason = true }
+
+    // "Start delivery" on Today: start once the order is loaded, and never again when coming back to this screen.
+    var startPending by rememberSaveable { mutableStateOf(startNow) }
+    LaunchedEffect(state.canStart) {
+        if (startPending && state.canStart) {
+            startPending = false
+            start()
+        }
+    }
 
     // A started delivery opens in-app navigation, after the one-time battery question if it is due.
     LaunchedEffect(state.justStarted) {
@@ -118,8 +132,7 @@ fun OrderDetailRoute(
         onBack = onBack,
         onRetry = viewModel::onResume,
         onPickedUp = viewModel::markPickedUp,
-        // Location is asked for on the first Start delivery, with a reason. Declining never blocks the delivery.
-        onStartDelivery = { if (permissions.hasLocation()) viewModel.startDelivery() else askReason = true },
+        onStartDelivery = start,
         onNavigate = onNavigate,
         onDelivered = onDelivered,
         onResumeTracking = viewModel::resumeTracking,

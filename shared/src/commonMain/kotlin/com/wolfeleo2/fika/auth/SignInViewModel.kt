@@ -59,6 +59,12 @@ class SignInViewModel(
         if (code.length == SHOP_CODE_LENGTH) lookup(code)
     }
 
+    /** After a lookup that never got an answer (no connection, too many tries). */
+    fun onRetryShop() {
+        val code = _state.value.shopCode
+        if (code.length == SHOP_CODE_LENGTH) lookup(code)
+    }
+
     fun onChangeShop() {
         store.code = null
         lookupJob?.cancel()

@@ -7,21 +7,21 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// From the web app (FikaWeb DESIGN.md and layout.css): cool road-dust greys with ink text,
-// and one accent, murram-road red, that means "the rider". Amber means money to collect; green means paid.
+// Lake blue on cool blue-greys with ink text. Blue means the rider: their active delivery and primary action.
+// Amber means money to collect; green means paid; red means something is wrong.
 
 internal val LightColors: ColorScheme = lightColorScheme(
-    // Murram red: the rider, their active delivery and their primary action.
-    primary = Color(0xFFB93D14),
+    // Lake blue: the rider, their active delivery and their primary action.
+    primary = Color(0xFF1746D1),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF8DCCF),
-    onPrimaryContainer = Color(0xFF4A1404),
-    inversePrimary = Color(0xFFFF7A4D),
+    primaryContainer = Color(0xFFDAE3FF),
+    onPrimaryContainer = Color(0xFF0B2A8A),
+    inversePrimary = Color(0xFF9DB4FF),
 
-    secondary = Color(0xFF4F5550),
+    secondary = Color(0xFF4E5668),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDDE1D9),
-    onSecondaryContainer = Color(0xFF131614),
+    secondaryContainer = Color(0xFFDAE0EE),
+    onSecondaryContainer = Color(0xFF10141F),
 
     // Money to collect (cash on delivery).
     tertiary = Color(0xFF7D4E00),
@@ -34,64 +34,63 @@ internal val LightColors: ColorScheme = lightColorScheme(
     errorContainer = Color(0xFFF9DEDC),
     onErrorContainer = Color(0xFF410E0B),
 
-    background = Color(0xFFFAFBF8),
-    onBackground = Color(0xFF131614),
-    surface = Color(0xFFFAFBF8),
-    onSurface = Color(0xFF131614),
-    surfaceVariant = Color(0xFFE1E4DD),
-    onSurfaceVariant = Color(0xFF4F5550),
-    outline = Color(0xFF737A72),
-    outlineVariant = Color(0xFFC6CBC3),
-    inverseSurface = Color(0xFF2B302C),
-    inverseOnSurface = Color(0xFFFAFBF8),
+    background = Color(0xFFF7F9FD),
+    onBackground = Color(0xFF10141F),
+    surface = Color(0xFFF7F9FD),
+    onSurface = Color(0xFF10141F),
+    surfaceVariant = Color(0xFFDFE5F2),
+    onSurfaceVariant = Color(0xFF4E5668),
+    outline = Color(0xFF717A8E),
+    outlineVariant = Color(0xFFC5CCDB),
+    inverseSurface = Color(0xFF2A3040),
+    inverseOnSurface = Color(0xFFF7F9FD),
 
-    // Containers step darker than the page, as M3 components expect. The rows (surfaceContainer) are the
-    // web's road-dust grey, 1.12:1 against the page. Fields use Lowest (white) with an outline.
+    // Containers step darker than the page, as M3 components expect. Fields use Lowest (white) with an outline.
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF4F5F1),
-    surfaceContainer = Color(0xFFECEEE9),
-    surfaceContainerHigh = Color(0xFFE1E4DD),
-    surfaceContainerHighest = Color(0xFFD8DCD4),
+    surfaceContainerLow = Color(0xFFF0F3FA),
+    surfaceContainer = Color(0xFFE8EDF8),
+    surfaceContainerHigh = Color(0xFFDFE5F2),
+    surfaceContainerHighest = Color(0xFFD5DCEC),
 )
 
 internal val DarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFFFF7A4D),
-    onPrimary = Color(0xFF1A0A04),
-    primaryContainer = Color(0xFF5C2410),
-    onPrimaryContainer = Color(0xFFFFDBCD),
-    inversePrimary = Color(0xFFB93D14),
+    primary = Color(0xFF9DB4FF),
+    onPrimary = Color(0xFF0A1E5C),
+    primaryContainer = Color(0xFF1D3796),
+    onPrimaryContainer = Color(0xFFDDE5FF),
+    inversePrimary = Color(0xFF1746D1),
 
-    secondary = Color(0xFFA0A79F),
-    onSecondary = Color(0xFF131614),
-    secondaryContainer = Color(0xFF2B302C),
-    onSecondaryContainer = Color(0xFFE9ECE6),
+    secondary = Color(0xFFA9B2C6),
+    onSecondary = Color(0xFF10141F),
+    secondaryContainer = Color(0xFF2C3446),
+    onSecondaryContainer = Color(0xFFECF0FA),
 
-    tertiary = Color(0xFFF0C27A),
+    tertiary = Color(0xFFFFCF8A),
     onTertiary = Color(0xFF3A2500),
-    tertiaryContainer = Color(0xFF3A2C12),
+    tertiaryContainer = Color(0xFF4A3205),
     onTertiaryContainer = Color(0xFFF6E3C4),
 
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF3D1D1A),
+    errorContainer = Color(0xFF5C1A16),
     onErrorContainer = Color(0xFFFFDAD6),
 
-    background = Color(0xFF101311),
-    onBackground = Color(0xFFE9ECE6),
-    surface = Color(0xFF101311),
-    onSurface = Color(0xFFE9ECE6),
-    surfaceVariant = Color(0xFF222823),
-    onSurfaceVariant = Color(0xFFA0A79F),
-    outline = Color(0xFF8A918A),
-    outlineVariant = Color(0xFF2F3530),
-    inverseSurface = Color(0xFFE9ECE6),
-    inverseOnSurface = Color(0xFF131614),
+    background = Color(0xFF0E1118),
+    onBackground = Color(0xFFECF0FA),
+    surface = Color(0xFF0E1118),
+    onSurface = Color(0xFFECF0FA),
+    surfaceVariant = Color(0xFF232A3A),
+    onSurfaceVariant = Color(0xFFA9B2C6),
+    outline = Color(0xFF838DA3),
+    outlineVariant = Color(0xFF2F374A),
+    inverseSurface = Color(0xFFECF0FA),
+    inverseOnSurface = Color(0xFF10141F),
 
-    surfaceContainerLowest = Color(0xFF0B0D0C),
-    surfaceContainerLow = Color(0xFF161A17),
-    surfaceContainer = Color(0xFF1E231F),
-    surfaceContainerHigh = Color(0xFF222823),
-    surfaceContainerHighest = Color(0xFF2B302C),
+    surfaceContainerLowest = Color(0xFF090B10),
+    surfaceContainerLow = Color(0xFF151A25),
+    surfaceContainer = Color(0xFF1C2230),
+    surfaceContainerHigh = Color(0xFF232A3A),
+    surfaceContainerHighest = Color(0xFF2C3446),
 )
 
 /** Paid green (Delivered, "Paid and delivered"); M3 has no slot for it. Read via `FikaTheme.success`. */
@@ -118,3 +117,28 @@ internal val DarkSuccess = SuccessColors(
 )
 
 internal val LocalSuccessColors = staticCompositionLocalOf { LightSuccess }
+
+/** The solid blue block at the top of a screen, and the road drawn across it. Read via `FikaTheme.hero`. */
+@Immutable
+class HeroColors(
+    val container: Color,
+    val content: Color,
+    val road: Color,
+    val dot: Color,
+)
+
+internal val LightHero = HeroColors(
+    container = Color(0xFF1746D1),
+    content = Color(0xFFFFFFFF),
+    road = Color(0xFF3A66E6),
+    dot = Color(0xFFFFFFFF),
+)
+
+internal val DarkHero = HeroColors(
+    container = Color(0xFF1D3796),
+    content = Color(0xFFFFFFFF),
+    road = Color(0xFF3350B5),
+    dot = Color(0xFF9DB4FF),
+)
+
+internal val LocalHeroColors = staticCompositionLocalOf { LightHero }

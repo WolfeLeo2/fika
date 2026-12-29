@@ -1,36 +1,32 @@
 package com.wolfeleo2.fika.auth
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import com.wolfeleo2.fika.theme.FikaMark
-import org.jetbrains.compose.resources.decodeToImageBitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -40,38 +36,65 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wolfeleo2.fika.LightStatusBarIcons
+import com.wolfeleo2.fika.rememberReducedMotion
+import com.wolfeleo2.fika.theme.FikaTheme
+import com.wolfeleo2.fika.theme.HeroBlock
+import com.wolfeleo2.fika.theme.Road
+import com.wolfeleo2.fika.theme.bigButtonShapes
+import fika.riderapp.generated.resources.*
 import io.github.wolfeleo2.solaricons.SolarIcons
-import io.github.wolfeleo2.solaricons.boldduotone.CheckCircle
+import io.github.wolfeleo2.solaricons.bold.Shop
 import io.github.wolfeleo2.solaricons.boldduotone.Phone
 import io.github.wolfeleo2.solaricons.core.SolarIcon
-import com.wolfeleo2.fika.theme.FikaTheme
-import fika.riderapp.generated.resources.*
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SignInRoute(viewModel: SignInViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LightStatusBarIcons()
     SignInScreen(
         state = state,
         onShopCodeChange = viewModel::onShopCodeChange,
+        onRetryShop = viewModel::onRetryShop,
         onChangeShop = viewModel::onChangeShop,
         onPhoneChange = viewModel::onPhoneChange,
         onPinChange = viewModel::onPinChange,
@@ -79,118 +102,64 @@ fun SignInRoute(viewModel: SignInViewModel = koinViewModel()) {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Two steps on one screen: the shop code, then phone and PIN once the shop is known, so the rider sees
+ * whose shop they are signing in to before typing anything secret.
+ */
 @Composable
 fun SignInScreen(
     state: SignInUiState,
     onShopCodeChange: (String) -> Unit,
+    onRetryShop: () -> Unit,
     onChangeShop: () -> Unit,
     onPhoneChange: (String) -> Unit,
     onPinChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
     var showHelpSheet by rememberSaveable { mutableStateOf(value = false) }
-    val focus = LocalFocusManager.current
-    val next = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) })
+    val spacing = FikaTheme.spacing
+    val shop = (state.shop as? ShopState.Found)?.shop?.takeIf { !state.shopSuspended }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = FikaTheme.spacing.lg, vertical = FikaTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.md),
-    ) {
-        BrandHeader()
-
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xxs)) {
-            Text(
-                text = stringResource(Res.string.sign_in_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(Res.string.sign_in_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Spacer(Modifier.height(FikaTheme.spacing.xs))
-
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
-            FieldBox(
-                value = state.shopCode,
-                onValueChange = onShopCodeChange,
-                label = stringResource(Res.string.shop_code_label),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    keyboardType = KeyboardType.Ascii,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = next,
-                textStyle = MaterialTheme.typography.headlineSmall,
-            )
-            ShopStatusLine(state, onChangeShop)
-        }
-
-        FieldBox(
-            value = state.phone,
-            onValueChange = onPhoneChange,
-            label = stringResource(Res.string.phone_label),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-            keyboardActions = next,
-            textStyle = MaterialTheme.typography.titleLarge,
-            placeholder = stringResource(Res.string.phone_placeholder),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The blue block makes room for the keyboard, so the fields and the button stay in view while typing.
+        val density = LocalDensity.current
+        val ime = WindowInsets.ime
+        val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+        val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val heroHeight by animateDpAsState(
+            targetValue = if (typing) topInset + 128.dp else (maxHeight * 0.42f).coerceIn(topInset + 128.dp, 400.dp),
+            animationSpec = if (rememberReducedMotion()) snap() else MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "hero",
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(FikaTheme.spacing.xs)) {
-            Text(stringResource(Res.string.pin_label), style = MaterialTheme.typography.labelLarge)
-            PinField(pin = state.pin, onPinChange = onPinChange, onDone = onSubmit)
-        }
-
-        state.error?.let {
-            Text(
-                text = errorText(it),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .padding(top = FikaTheme.spacing.xxs)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-
-        Spacer(Modifier.height(FikaTheme.spacing.xs))
-
-        Button(
-            onClick = onSubmit,
-            enabled = state.canSubmit,
-            shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ButtonDefaults.MediumContainerHeight),
-        ) {
-            if (state.submitting) {
-                LoadingIndicator(Modifier.size(28.dp))
-            } else {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+            HeroBlock(Road.Mark, topInset, Modifier.heightIn(min = heroHeight)) {
                 Text(
-                    text = stringResource(Res.string.sign_in_button),
-                    style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight),
+                    text = stringResource(Res.string.sign_in_title),
+                    style = MaterialTheme.typography.displayMedium.copy(lineHeight = 1.05.em),
+                    modifier = Modifier.semantics { heading() },
                 )
             }
-        }
-
-        TextButton(
-            onClick = { showHelpSheet = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(Res.string.sign_in_help_button),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                if (shop == null) {
+                    ShopCodeStep(state, onShopCodeChange, onRetryShop)
+                } else {
+                    AccountStep(state, shop, onChangeShop, onPhoneChange, onPinChange, onSubmit)
+                }
+                TextButton(
+                    onClick = { showHelpSheet = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.sign_in_help_button),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 
@@ -203,18 +172,111 @@ fun SignInScreen(
 }
 
 @Composable
-private fun BrandHeader() {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm),
-        modifier = Modifier.semantics(mergeDescendants = true) {},
-    ) {
-        FikaMark(size = 40.dp)
+private fun ShopCodeStep(state: SignInUiState, onShopCodeChange: (String) -> Unit, onRetry: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val error = when (state.shop) {
+        ShopState.Idle, ShopState.Checking -> null
+        // A working shop moves on to the next step, so a found shop can only be a paused one here.
+        is ShopState.Found -> Res.string.error_shop_suspended
+        ShopState.NotFound -> Res.string.error_shop_not_found
+        ShopState.RateLimited -> Res.string.error_shop_rate_limited
+        ShopState.NetworkError -> Res.string.error_no_connection
+    }
+    Text(stringResource(Res.string.sign_in_shop_code), style = MaterialTheme.typography.titleLarge)
+    ShopCodeField(code = state.shopCode, onCodeChange = onShopCodeChange, isError = error != null)
+    Text(
+        text = stringResource(
+            error ?: if (state.shop == ShopState.Checking) Res.string.shop_checking else Res.string.sign_in_shop_code_hint,
+        ),
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (error != null) scheme.error else scheme.onSurfaceVariant,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (state.shop == ShopState.NetworkError || state.shop == ShopState.RateLimited) {
+        BigButton(onClick = onRetry) { Text(stringResource(Res.string.action_try_again), style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AccountStep(
+    state: SignInUiState,
+    shop: Shop,
+    onChangeShop: () -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onPinChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val phoneFocus = remember { FocusRequester() }
+    // Someone who just typed the code is mid-flow, so carry on to the phone number. On a return visit, stay calm.
+    LaunchedEffect(Unit) { if (!state.rememberedShop) phoneFocus.requestFocus() }
+
+    ShopRow(shop, onChangeShop)
+    FieldBox(
+        value = state.phone,
+        onValueChange = onPhoneChange,
+        label = stringResource(Res.string.phone_label),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+        textStyle = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.focusRequester(phoneFocus),
+        placeholder = stringResource(Res.string.phone_placeholder),
+    )
+    PinField(pin = state.pin, onPinChange = onPinChange, onDone = onSubmit)
+    state.error?.let {
         Text(
-            text = stringResource(Res.string.brand_name),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = errorText(it),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+    }
+    BigButton(onClick = onSubmit, enabled = state.canSubmit) {
+        if (state.submitting) {
+            LoadingIndicator(Modifier.size(28.dp))
+        } else {
+            Text(stringResource(Res.string.sign_in_button), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BigButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = bigButtonShapes(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+        content = content,
+    )
+}
+
+/** Whose shop this is, with the way back to the shop code. */
+@Composable
+private fun ShopRow(shop: Shop, onChangeShop: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val logo = remember(shop) { shop.logoBytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm)) {
+        Box(
+            Modifier.size(56.dp).clip(FikaTheme.shapes.surface).background(scheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (logo != null) {
+                Image(logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                SolarIcon(SolarIcons.Bold.Shop, null, Modifier.size(28.dp), primaryColor = scheme.onPrimaryContainer)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = shop.name,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(onChangeShop, contentPadding = PaddingValues(0.dp)) { Text(stringResource(Res.string.sign_in_change_shop)) }
+        }
     }
 }
 
@@ -226,6 +288,7 @@ internal fun FieldBox(
     label: String,
     keyboardOptions: KeyboardOptions,
     textStyle: TextStyle,
+    modifier: Modifier = Modifier,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     placeholder: String? = null,
 ) {
@@ -233,7 +296,7 @@ internal fun FieldBox(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
         singleLine = true,
         textStyle = textStyle,
@@ -247,48 +310,6 @@ internal fun FieldBox(
             unfocusedBorderColor = scheme.outline,
         ),
     )
-}
-
-@Composable
-private fun ShopStatusLine(state: SignInUiState, onChangeShop: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val (text, color) = when (val shop = state.shop) {
-            ShopState.Idle -> null to MaterialTheme.colorScheme.onSurface
-            ShopState.Checking -> stringResource(Res.string.shop_checking) to MaterialTheme.colorScheme.onSurfaceVariant
-            is ShopState.Found ->
-                if (state.shopSuspended) stringResource(Res.string.error_shop_suspended) to MaterialTheme.colorScheme.error
-                else shop.shop.name to FikaTheme.success.success
-            ShopState.NotFound -> stringResource(Res.string.error_shop_not_found) to MaterialTheme.colorScheme.error
-            ShopState.RateLimited -> stringResource(Res.string.error_shop_rate_limited) to MaterialTheme.colorScheme.error
-            ShopState.NetworkError -> stringResource(Res.string.error_no_connection) to MaterialTheme.colorScheme.error
-        }
-        val found = (state.shop as? ShopState.Found)?.shop?.takeIf { !state.shopSuspended }
-        if (found != null) {
-            val logo = remember(found) { found.logoBytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
-            if (logo != null) {
-                Image(
-                    bitmap = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(36.dp).clip(FikaTheme.shapes.small),
-                )
-            } else {
-                SolarIcon(SolarIcons.BoldDuotone.CheckCircle, null, Modifier.size(20.dp), primaryColor = color)
-            }
-            Spacer(Modifier.size(FikaTheme.spacing.xs))
-        }
-        if (text != null) {
-            Text(
-                text = text,
-                color = if (found != null) MaterialTheme.colorScheme.onSurface else color,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-        if (state.rememberedShop) TextButton(onChangeShop) { Text(stringResource(Res.string.change_shop)) }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -357,23 +378,40 @@ private fun errorText(error: SignInError): String = stringResource(
     },
 )
 
-@Preview
 @Composable
-private fun SignInScreenPreview() {
-    FikaTheme {
-        SignInScreen(
-            state = SignInUiState(
-                shopCode = "FIKA01",
-                shop = ShopState.Found(Shop(name = "Amani Boutique", logoBytes = null, status = ShopStatus.Active, phone = "+254700000000")),
-                rememberedShop = true,
-                phone = "0712345678",
-                pin = "1234",
-            ),
-            onShopCodeChange = {},
-            onChangeShop = {},
-            onPhoneChange = {},
-            onPinChange = {},
-            onSubmit = {},
-        )
+private fun PreviewSignIn(state: SignInUiState, dark: Boolean = false) {
+    FikaTheme(darkTheme = dark) {
+        Surface(Modifier.fillMaxSize()) {
+            SignInScreen(
+                state = state,
+                onShopCodeChange = {},
+                onRetryShop = {},
+                onChangeShop = {},
+                onPhoneChange = {},
+                onPinChange = {},
+                onSubmit = {},
+            )
+        }
     }
 }
+
+@Preview
+@Composable
+private fun SignInCodePreview() = PreviewSignIn(SignInUiState(shopCode = "K7Q2"))
+
+@Preview
+@Composable
+private fun SignInShopPreview() = PreviewSignIn(
+    SignInUiState(
+        shopCode = "K7Q2MX",
+        shop = ShopState.Found(Shop(name = "Amani Boutique", logoBytes = null, status = ShopStatus.Active, phone = "+254700000000")),
+        rememberedShop = true,
+        phone = "0712345678",
+        pin = "1234",
+    ),
+)
+
+@Preview
+@Composable
+private fun SignInNoConnectionDarkPreview() =
+    PreviewSignIn(SignInUiState(shopCode = "K7Q2MX", shop = ShopState.NetworkError, rememberedShop = true), dark = true)
