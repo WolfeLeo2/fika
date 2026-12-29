@@ -90,6 +90,7 @@ fun OrderDetailRoute(
     onBack: () -> Unit,
     onDelivered: () -> Unit,
     onNavigate: () -> Unit,
+    onShopSuspended: () -> Unit,
 ) {
     val viewModel: OrderDetailViewModel = koinViewModel(key = "order-$orderId", parameters = { parametersOf(orderId) })
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -104,6 +105,8 @@ fun OrderDetailRoute(
         viewModel.onStartedHandled()
         if (permissions.shouldAskBatteryExemption()) askBattery = true else onNavigate()
     }
+
+    LaunchedEffect(state.error) { if (state.error == RpcError.ShopSuspended) onShopSuspended() }
 
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()

@@ -8,7 +8,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.location.Location
 import android.os.IBinder
 import android.os.Looper
 import com.google.android.gms.location.LocationCallback
@@ -19,7 +18,6 @@ import com.google.android.gms.location.Priority
 import com.wolfeleo2.fika.orders.NavigationSession
 import com.wolfeleo2.fika.tracking.LocationTracker
 import com.wolfeleo2.fika.tracking.NavigationProgress
-import com.wolfeleo2.fika.tracking.Ping
 import com.wolfeleo2.fika.tracking.PositionReporter
 import com.wolfeleo2.fika.tracking.ReportOutcome
 import com.wolfeleo2.fika.tracking.TrackingRepository
@@ -107,15 +105,6 @@ class LocationService : Service() {
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
-
-    private fun Location.toPing() = Ping(
-        lat = latitude,
-        lng = longitude,
-        heading = if (hasBearing()) bearing else null,
-        speed = if (hasSpeed()) speed else null,
-        accuracy = if (hasAccuracy()) accuracy else null,
-        atMillis = time,
-    )
 
     companion object {
         const val ACTION_START = "com.wolfeleo2.fika.START_TRACKING"

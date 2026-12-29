@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.wolfeleo2.fika.auth.ShopStatus
 import com.wolfeleo2.fika.tracking.FakeTracker
+import com.wolfeleo2.fika.tracking.Ping
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -25,6 +27,7 @@ private fun onTheWay(mode: PaymentMode, kes: Int? = 3500) =
 private class Repo(var order: Order?) : OrdersRepository {
     var delivered: List<Any?>? = null
     var returned: String? = null
+    var spot: Ping? = null
     var result: Result<Unit> = Result.success(Unit)
     override suspend fun openOrders() = Result.success(listOfNotNull(order))
     override suspend fun closedSince(since: Instant, until: Instant?) = Result.success(emptyList<ClosedOrder>())
@@ -32,13 +35,14 @@ private class Repo(var order: Order?) : OrdersRepository {
     override suspend fun statusOf(orderId: String) = Result.success<OrderStatus?>(null)
     override suspend fun markPickedUp(orderId: String) = result
     override suspend fun startDelivery(orderId: String) = result
-    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?) =
-        result.also { delivered = listOf(method, mpesaCode, unpaidReason) }
+    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?, spot: Ping?) =
+        result.also { delivered = listOf(method, mpesaCode, unpaidReason); this.spot = spot }
     override suspend fun markReturned(orderId: String, reason: String) = result.also { returned = reason }
 }
 
 private object Shops : ShopRepository {
     override suspend fun myShop() = Result.success(ShopInfo("Amani", "0700", "12345", null, null))
+    override suspend fun status() = Result.success(ShopStatus.Active)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -149,6 +153,40 @@ class CollectViewModelTest {
     fun orderNotOnTheWayIsGone() {
         val vm = vm(Repo(null))
         assertTrue(vm.state.value.gone)
+    }
+
+    private fun noPin() = Order(
+        "o1", "0001", OrderStatus.OnTheWay, "Wanjiru", "0700", null, "dress", PaymentMode.Prepaid, true, null, null, null, null, null, null,
+    )
+
+    @Test
+    fun savesTheSpotOnlyWhenThereIsNoPinAndTheRiderAgrees() {
+        val here = Ping(-0.28, 36.08, accuracy = 12f, atMillis = 0)
+        tracker.position = here
+
+        val agreed = Repo(noPin())
+        vm(agreed).apply { assertTrue(state.value.canSaveSpot); confirm() }
+        assertEquals(here, agreed.spot)
+
+        val declined = Repo(noPin())
+        vm(declined).apply { onSaveSpotChange(false); confirm() }
+        assertNull(declined.spot)
+
+        val pinned = Repo(onTheWay(PaymentMode.Prepaid))
+        vm(pinned).apply { assertFalse(state.value.canSaveSpot); confirm() }
+        assertNull(pinned.spot)
+    }
+
+    @Test
+    fun aVagueOrMissingFixStillDelivers() {
+        listOf(null, Ping(-0.28, 36.08, accuracy = 400f, atMillis = 0)).forEach { fix ->
+            tracker.position = fix
+            val repo = Repo(noPin())
+            val vm = vm(repo)
+            vm.confirm()
+            assertNull(repo.spot)
+            assertIs<CollectDone.Delivered>(vm.state.value.done)
+        }
     }
 
     @Test

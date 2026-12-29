@@ -35,6 +35,13 @@ fun initials(name: String?): String? {
     return (parts.first().first().toString() + (parts.drop(1).firstOrNull()?.first() ?: "")).uppercase()
 }
 
+/** `Tuesday 1 December`, the day in Africa/Nairobi. */
+fun dayLabel(now: Instant): String {
+    val d = now.toLocalDateTime(NairobiTime).date
+    fun String.title() = lowercase().replaceFirstChar { it.uppercase() }
+    return "${d.dayOfWeek.name.title()} ${d.day} ${d.month.name.title()}"
+}
+
 fun startOfTodayNairobi(now: Instant): Instant =
     now.toLocalDateTime(NairobiTime).date.atStartOfDayIn(NairobiTime)
 

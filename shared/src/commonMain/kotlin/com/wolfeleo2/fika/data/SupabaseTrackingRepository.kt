@@ -1,10 +1,13 @@
 package com.wolfeleo2.fika.data
 
 import com.wolfeleo2.fika.orders.OrderStatus
+import com.wolfeleo2.fika.orders.RpcFailure
+import com.wolfeleo2.fika.orders.mapRpcError
 import com.wolfeleo2.fika.tracking.Ping
 import com.wolfeleo2.fika.tracking.ReportResult
 import com.wolfeleo2.fika.tracking.TrackingRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
@@ -33,6 +36,8 @@ class SupabaseTrackingRepository(private val supabase: SupabaseClient) : Trackin
         Result.success(body?.let { ReportResult(it.orderId, OrderStatus.fromDb(it.status)) })
     } catch (e: CancellationException) {
         throw e
+    } catch (e: PostgrestRestException) {
+        Result.failure(RpcFailure(mapRpcError(e.message, e.hint)))
     } catch (e: Exception) {
         Result.failure(e)
     }

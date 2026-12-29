@@ -9,6 +9,7 @@ import com.wolfeleo2.fika.orders.PaymentMode
 import com.wolfeleo2.fika.orders.PaymentOutcome
 import com.wolfeleo2.fika.orders.RpcError
 import com.wolfeleo2.fika.orders.RpcFailure
+import com.wolfeleo2.fika.tracking.Ping
 import com.wolfeleo2.fika.orders.mapRpcError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.exceptions.HttpRequestException
@@ -70,13 +71,14 @@ private class ClosedDto(
     @SerialName("payment_status") val paymentStatus: String,
     @SerialName("payment_method") val paymentMethod: String? = null,
     @SerialName("amount_kes") val amountKes: Int? = null,
+    @SerialName("cash_received_at") val cashReceivedAt: String? = null,
 )
 
 @Serializable
 private class StatusDto(val status: String)
 
 private val OPEN = listOf("assigned", "picked_up", "on_the_way")
-private val CLOSED = listOf("delivered", "returned")
+private val CLOSED = listOf("delivered", "returned", "cancelled")
 
 /** Runs [block], rethrowing cancellation and wrapping everything else in a failed [Result]. */
 private inline fun <T> result(block: () -> T): Result<T> = try {
@@ -125,7 +127,7 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
 
     override suspend fun closedSince(since: Instant, until: Instant?): Result<List<ClosedOrder>> = result {
         supabase.from("rider_history")
-            .select(Columns.raw("id, status, customer_first_name, landmark, place_name, payment_mode, payment_status, payment_method, amount_kes")) {
+            .select(Columns.raw("id, status, customer_first_name, landmark, place_name, payment_mode, payment_status, payment_method, amount_kes, cash_received_at")) {
                 filter {
                     isIn("status", CLOSED)
                     gte("closed_at", since.toString())
@@ -144,12 +146,14 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
                     placeName = it.placeName,
                     outcome = when {
                         status == OrderStatus.Returned -> PaymentOutcome.Returned
+                        status == OrderStatus.Cancelled -> PaymentOutcome.Cancelled
                         it.paymentMode == "prepaid" -> PaymentOutcome.PaidUpfront
                         it.paymentStatus != "paid" -> PaymentOutcome.NotPaid
                         it.paymentMethod == "mpesa" -> PaymentOutcome.Mpesa
                         else -> PaymentOutcome.Cash
                     },
                     amountKes = it.amountKes,
+                    cashHandedIn = it.cashReceivedAt != null,
                 )
             }
     }
@@ -188,12 +192,19 @@ class SupabaseOrdersRepository(private val supabase: SupabaseClient) : OrdersRep
 
     override suspend fun startDelivery(orderId: String) = rpc("rider_start_delivery", orderId)
 
-    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?) =
+    override suspend fun markDelivered(
+        orderId: String,
+        method: PayMethod?,
+        mpesaCode: String?,
+        unpaidReason: String?,
+        spot: Ping?,
+    ) =
         rpc("rider_mark_delivered", orderId) {
             // The RPC parameters default to null, so only send what applies.
             method?.let { put("payment_method", it.db) }
             mpesaCode?.let { put("mpesa_code", it) }
             unpaidReason?.let { put("unpaid_reason", it) }
+            spot?.let { put("save_lat", it.lat); put("save_lng", it.lng) }
         }
 
     override suspend fun markReturned(orderId: String, reason: String) =

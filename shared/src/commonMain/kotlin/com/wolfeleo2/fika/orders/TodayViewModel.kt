@@ -21,12 +21,19 @@ data class TodayUiState(
     val closedKnown: Boolean = false,
     val tracking: Boolean = false,
     val locationPermission: Boolean = true,
+    /** `Tuesday 1 December`, set on each load so it rolls over at midnight. */
+    val dateLabel: String = "",
 ) {
     val onTheWay: Order? get() = orders.firstOrNull { it.status == OrderStatus.OnTheWay }
     val upNext: List<Order> get() = orders.filter { it.status != OrderStatus.OnTheWay }
     val toDeliver: Int get() = orders.size
     val toCollectKes: Int get() = orders.sumOf { it.collectKes ?: 0 }
     val deliveredCount: Int get() = closedToday.count { it.status == OrderStatus.Delivered }
+    /** Everything the rider has had today: delivered so far plus what is still open. */
+    val dayTotal: Int get() = deliveredCount + orders.size
+    /** Cash from today the rider still holds; drops once the shop marks it received. */
+    val cashKes: Int get() = closedToday.filter { it.outcome == PaymentOutcome.Cash && !it.cashHandedIn }.sumOf { it.amountKes ?: 0 }
+    val mpesaKes: Int get() = closedToday.filter { it.outcome == PaymentOutcome.Mpesa }.sumOf { it.amountKes ?: 0 }
     /** Nothing open to deliver (used to distinguish "All caught up" from "No deliveries yet"). */
     val isEmpty: Boolean get() = !loading && orders.isEmpty()
 }
@@ -69,12 +76,14 @@ class TodayViewModel(
             _state.update { s ->
                 s.copy(
                     locationPermission = tracker.hasPermission(),
+                    dateLabel = dayLabel(now),
                     loading = false,
                     refreshing = false,
                     // Keep showing the last good data when offline.
                     offline = open.isFailure,
                     orders = open.getOrNull() ?: s.orders,
-                    closedToday = closed.getOrNull() ?: s.closedToday,
+                    // Cancelled orders belong in History, not in what the rider did today.
+                    closedToday = closed.getOrNull()?.filter { it.status != OrderStatus.Cancelled } ?: s.closedToday,
                     closedKnown = s.closedKnown || closed.isSuccess,
                 )
             }

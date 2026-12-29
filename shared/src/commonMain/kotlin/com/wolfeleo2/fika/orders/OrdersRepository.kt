@@ -1,5 +1,7 @@
 package com.wolfeleo2.fika.orders
 
+import com.wolfeleo2.fika.auth.ShopStatus
+import com.wolfeleo2.fika.tracking.Ping
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
@@ -7,8 +9,10 @@ interface OrdersRepository {
     /** The rider's assigned, picked up and on-the-way orders, newest first. */
     suspend fun openOrders(): Result<List<Order>>
 
-    /** Delivered, returned and cancelled orders closed at or after [since], newest first. */
-    /** Closed orders with `since <= closed_at < until` (no upper bound when [until] is null). */
+    /**
+     * Delivered, returned and cancelled orders with `since <= closed_at < until`, newest first
+     * (no upper bound when [until] is null).
+     */
     suspend fun closedSince(since: Instant, until: Instant? = null): Result<List<ClosedOrder>>
 
     /**
@@ -29,8 +33,15 @@ interface OrdersRepository {
     /**
      * `rider_mark_delivered`. Pay-on-delivery orders need exactly one of [method] (how they paid) or
      * [unpaidReason] (delivered, customer kept the items, did not pay); prepaid orders need neither.
+     * [spot] is saved as the customer's location; the server ignores it when the order already has a pin.
      */
-    suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?): Result<Unit>
+    suspend fun markDelivered(
+        orderId: String,
+        method: PayMethod?,
+        mpesaCode: String?,
+        unpaidReason: String?,
+        spot: Ping? = null,
+    ): Result<Unit>
 
     /** `rider_mark_returned`: the rider is bringing the items back. */
     suspend fun markReturned(orderId: String, reason: String): Result<Unit>
@@ -46,10 +57,15 @@ class ShopInfo(
     val shopCode: String? = null,
     val town: String? = null,
     val whatsapp: String? = null,
+    /** Logo from the public `logos` bucket, null when there is none or it failed to load. */
+    val logoBytes: ByteArray? = null,
 )
 
 interface ShopRepository {
     suspend fun myShop(): Result<ShopInfo>
+
+    /** Just the status, without the logo download: re-read on launch and every resume. */
+    suspend fun status(): Result<ShopStatus>
 }
 
 

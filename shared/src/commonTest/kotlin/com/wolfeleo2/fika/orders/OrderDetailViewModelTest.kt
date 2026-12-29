@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import com.wolfeleo2.fika.tracking.FakeTracker
+import com.wolfeleo2.fika.tracking.Ping
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,7 +32,7 @@ private class FakeRepo : OrdersRepository {
     override suspend fun statusOf(orderId: String) = Result.success(status)
     override suspend fun markPickedUp(orderId: String) = actionResult.also { calls += "pickedUp:$orderId" }
     override suspend fun startDelivery(orderId: String) = actionResult.also { calls += "start:$orderId" }
-    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?) = actionResult
+    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?, spot: Ping?) = actionResult
     override suspend fun markReturned(orderId: String, reason: String) = actionResult
 }
 

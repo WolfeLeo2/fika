@@ -24,6 +24,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,9 +85,11 @@ fun CollectRoute(
     onClose: () -> Unit,
     onDelivered: (CollectDone.Delivered) -> Unit,
     onReturned: () -> Unit,
+    onShopSuspended: () -> Unit,
 ) {
     val viewModel: CollectViewModel = koinViewModel(key = "collect-$orderId", parameters = { parametersOf(orderId) })
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.error) { if (state.error == RpcError.ShopSuspended) onShopSuspended() }
     LaunchedEffect(state.done) {
         when (val done = state.done) {
             is CollectDone.Delivered -> onDelivered(done)
@@ -96,6 +102,7 @@ fun CollectRoute(
         onClose = onClose,
         onSelectMethod = viewModel::selectMethod,
         onMpesaCodeChange = viewModel::onMpesaCodeChange,
+        onSaveSpotChange = viewModel::onSaveSpotChange,
         onConfirm = viewModel::confirm,
         onLeaveUnpaid = viewModel::leaveUnpaid,
         onBringBack = viewModel::bringBack,
@@ -109,6 +116,7 @@ fun CollectScreen(
     onClose: () -> Unit,
     onSelectMethod: (PayMethod) -> Unit,
     onMpesaCodeChange: (String) -> Unit,
+    onSaveSpotChange: (Boolean) -> Unit,
     onConfirm: () -> Unit,
     onLeaveUnpaid: (String) -> Unit,
     onBringBack: (String) -> Unit,
@@ -196,6 +204,10 @@ fun CollectScreen(
                     MethodPicker(state, onSelectMethod, onMpesaCodeChange)
                 }
 
+                if (state.canSaveSpot) {
+                    SaveSpotRow(checked = state.saveSpot, enabled = !state.busy, onChange = onSaveSpotChange)
+                }
+
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -210,6 +222,30 @@ fun CollectScreen(
             onLeaveUnpaid = onLeaveUnpaid,
             onBringBack = onBringBack,
         )
+    }
+}
+
+/** The customer never dropped a pin, so the next delivery can use where the rider is standing now. */
+@Composable
+private fun SaveSpotRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            // The whole row toggles: easier to hit than the box alone, and TalkBack reads one control.
+            Modifier
+                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+            Text(stringResource(Res.string.save_spot), style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
@@ -721,6 +757,7 @@ private fun CollectScreenMpesaPreview() {
             onClose = {},
             onSelectMethod = {},
             onMpesaCodeChange = {},
+            onSaveSpotChange = {},
             onConfirm = {},
             onLeaveUnpaid = {},
             onBringBack = {},
@@ -757,6 +794,7 @@ private fun CollectScreenPrepaidPreview() {
             onClose = {},
             onSelectMethod = {},
             onMpesaCodeChange = {},
+            onSaveSpotChange = {},
             onConfirm = {},
             onLeaveUnpaid = {},
             onBringBack = {},

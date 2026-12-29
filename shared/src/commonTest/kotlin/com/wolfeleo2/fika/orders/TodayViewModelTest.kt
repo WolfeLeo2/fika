@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import com.wolfeleo2.fika.tracking.FakeTracker
+import com.wolfeleo2.fika.tracking.Ping
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,7 +32,7 @@ private class FakeOrders : OrdersRepository {
     override suspend fun statusOf(orderId: String): Result<OrderStatus?> = Result.success(null)
     override suspend fun markPickedUp(orderId: String): Result<Unit> = Result.success(Unit)
     override suspend fun startDelivery(orderId: String): Result<Unit> = Result.success(Unit)
-    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?): Result<Unit> = Result.success(Unit)
+    override suspend fun markDelivered(orderId: String, method: PayMethod?, mpesaCode: String?, unpaidReason: String?, spot: Ping?): Result<Unit> = Result.success(Unit)
     override suspend fun markReturned(orderId: String, reason: String): Result<Unit> = Result.success(Unit)
 }
 
@@ -103,6 +104,46 @@ class TodayViewModelTest {
         vm.onResume()
         assertEquals(1, vm.state.value.deliveredCount)
         assertEquals(2, vm.state.value.closedToday.size)
+    }
+
+    @Test
+    fun dayTotalsSplitCashFromMpesa() {
+        val repo = FakeOrders().apply {
+            open = Result.success(listOf(order("a", OrderStatus.Assigned)))
+            closed = Result.success(
+                listOf(
+                    ClosedOrder("1", OrderStatus.Delivered, "A", null, PaymentOutcome.Cash, 2450),
+                    ClosedOrder("2", OrderStatus.Delivered, "B", null, PaymentOutcome.Cash, 650),
+                    ClosedOrder("3", OrderStatus.Delivered, "C", null, PaymentOutcome.Mpesa, 1800),
+                    ClosedOrder("4", OrderStatus.Delivered, "D", null, PaymentOutcome.PaidUpfront, 900),
+                    ClosedOrder("5", OrderStatus.Returned, "E", null, PaymentOutcome.Returned, 1200),
+                ),
+            )
+        }
+        val vm = TodayViewModel(repo, clock, tracker)
+        vm.onResume()
+        val s = vm.state.value
+        assertEquals(3100, s.cashKes)
+        assertEquals(1800, s.mpesaKes)
+        assertEquals(5, s.dayTotal) // 4 delivered + 1 open; the return doesn't count
+        assertEquals("Thursday 12 November", s.dateLabel)
+    }
+
+    @Test
+    fun handedInCashAndCancelledOrdersDropOutOfToday() {
+        val repo = FakeOrders().apply {
+            closed = Result.success(
+                listOf(
+                    ClosedOrder("1", OrderStatus.Delivered, "A", null, PaymentOutcome.Cash, 2450, cashHandedIn = true),
+                    ClosedOrder("2", OrderStatus.Delivered, "B", null, PaymentOutcome.Cash, 650),
+                    ClosedOrder("3", OrderStatus.Cancelled, "C", null, PaymentOutcome.Cancelled, 900),
+                ),
+            )
+        }
+        val vm = TodayViewModel(repo, clock, tracker)
+        vm.onResume()
+        assertEquals(650, vm.state.value.cashKes)
+        assertEquals(listOf("1", "2"), vm.state.value.closedToday.map { it.id })
     }
 
     @Test

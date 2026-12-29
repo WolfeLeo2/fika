@@ -66,6 +66,7 @@ import com.wolfeleo2.fika.orders.etaMinutes
 import com.wolfeleo2.fika.tracking.rememberTrackingPermissions
 import com.wolfeleo2.fika.orders.initials
 import com.wolfeleo2.fika.settings.ThemeSettings
+import com.wolfeleo2.fika.settings.UpdatesViewModel
 import com.wolfeleo2.fika.theme.EmphasizedAccelerate
 import com.wolfeleo2.fika.theme.EmphasizedDecelerate
 import com.wolfeleo2.fika.theme.FikaTheme
@@ -157,6 +158,7 @@ fun MainScreen(
             when (current) {
                 Tab.Today -> TodayRoute(
                     shopName = shop?.name,
+                    shopLogo = shop?.logoBytes,
                     onOpenOrder = onOpenOrder,
                     contentPadding = contentPadding,
                     viewModel = todayViewModel,
@@ -166,6 +168,8 @@ fun MainScreen(
                 )
                 Tab.Account -> {
                     val permissions = rememberTrackingPermissions()
+                    val updates: UpdatesViewModel = koinViewModel()
+                    val updateState by updates.state.collectAsStateWithLifecycle()
                     AccountScreen(
                         name = name,
                         shop = shop,
@@ -175,6 +179,10 @@ fun MainScreen(
                         contentPadding = contentPadding,
                         locationPermission = permissions.hasLocation(),
                         hasActiveDelivery = activeOrder != null,
+                        appVersion = updates.installedVersion,
+                        canCheckUpdates = updates.canCheck,
+                        updateState = updateState,
+                        onCheckUpdates = updates::check,
                         avatarBytes = avatarBytes,
                         isUploadingAvatar = isUploadingAvatar,
                         onAvatarPick = viewModel::updateAvatar,

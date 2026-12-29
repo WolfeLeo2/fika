@@ -1,6 +1,8 @@
 package com.wolfeleo2.fika.tracking
 
 import com.wolfeleo2.fika.orders.OrderStatus
+import com.wolfeleo2.fika.orders.RpcError
+import com.wolfeleo2.fika.orders.RpcFailure
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,6 +79,15 @@ class TrackingTest {
     @Test
     fun stopsWhenRiderHasNoStartedOrder() = runTest {
         assertEquals(ReportOutcome.Stop, PositionReporter(FakeRepo(Result.success(null))).onLocation(ping()))
+    }
+
+    @Test
+    fun stopsWhenTheServerRefusesTheRiderButNotOnOtherErrors() = runTest {
+        suspend fun outcome(error: RpcError) = PositionReporter(FakeRepo(Result.failure(RpcFailure(error)))).onLocation(ping())
+        listOf(RpcError.ShopSuspended, RpcError.RiderInactive, RpcError.NotARider).forEach {
+            assertEquals(ReportOutcome.Stop, outcome(it), "error=$it")
+        }
+        assertEquals(ReportOutcome.Failed, outcome(RpcError.Unknown))
     }
 
     @Test

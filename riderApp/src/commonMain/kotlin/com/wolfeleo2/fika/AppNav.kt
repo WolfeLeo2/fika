@@ -16,9 +16,13 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -33,12 +37,14 @@ import com.wolfeleo2.fika.orders.NavigationRoute
 import com.wolfeleo2.fika.orders.endNavigationSession
 import com.wolfeleo2.fika.orders.OrderDetailRoute
 import com.wolfeleo2.fika.orders.PaymentOutcome
+import com.wolfeleo2.fika.orders.ShopGateViewModel
 import com.wolfeleo2.fika.orders.timeLabel
 import fika.riderapp.generated.resources.Res
 import fika.riderapp.generated.resources.returned_message
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
+import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
 private data object MainKey : NavKey
@@ -67,6 +73,19 @@ private data class DeliveredKey(val customerName: String?, val outcome: String, 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppNav() {
+    val gate: ShopGateViewModel = koinViewModel()
+    val paused by gate.paused.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        gate.check()
+        onPauseOrDispose { }
+    }
+    if (paused) {
+        // Dropping the screens below also closes any order, navigation or payment that was open.
+        LaunchedEffect(Unit) { endNavigationSession() }
+        ShopPausedScreen(onSignOut = gate::signOut)
+        return
+    }
+
     val backStack = remember { NavBackStack<NavKey>(MainKey) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -124,6 +143,7 @@ fun AppNav() {
                     onBack = back,
                     onDelivered = { backStack.add(CollectKey(key.id)) },
                     onNavigate = { backStack.add(NavigateKey(key.id)) },
+                    onShopSuspended = gate::check,
                 )
             }
             entry<NavigateKey>(metadata = NavDisplay.transitionSpec { modalPush } + modalReturn) { key ->
@@ -133,6 +153,7 @@ fun AppNav() {
                 CollectRoute(
                     orderId = key.id,
                     onClose = back,
+                    onShopSuspended = gate::check,
                     onDelivered = { d ->
                         endNavigationSession()
                         home()

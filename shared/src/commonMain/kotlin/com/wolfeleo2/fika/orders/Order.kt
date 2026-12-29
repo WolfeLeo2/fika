@@ -54,6 +54,8 @@ class ClosedOrder(
     val outcome: PaymentOutcome,
     val amountKes: Int?,
     val placeName: String? = null,
+    /** The shop confirmed it received this order's cash, so the rider no longer holds it. */
+    val cashHandedIn: Boolean = false,
 ) {
     val where: String? get() = landmark?.takeIf { it.isNotBlank() } ?: placeName
 }

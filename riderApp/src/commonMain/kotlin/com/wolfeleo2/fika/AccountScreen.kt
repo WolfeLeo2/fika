@@ -44,6 +44,7 @@ import io.github.wolfeleo2.solaricons.core.SolarIcon
 import com.wolfeleo2.fika.orders.ShopInfo
 import com.wolfeleo2.fika.orders.initials
 import com.wolfeleo2.fika.settings.ThemeMode
+import com.wolfeleo2.fika.settings.UpdateState
 import com.wolfeleo2.fika.theme.FikaTheme
 import com.wolfeleo2.fika.theme.segmentedShapes
 import fika.riderapp.generated.resources.*
@@ -92,7 +93,10 @@ fun AccountScreen(
     contentPadding: PaddingValues,
     locationPermission: Boolean = true,
     hasActiveDelivery: Boolean = false,
-    appVersion: String? = "1.0.0",
+    appVersion: String? = null,
+    canCheckUpdates: Boolean = false,
+    updateState: UpdateState = UpdateState.Idle,
+    onCheckUpdates: () -> Unit = {},
     avatarBytes: ByteArray? = null,
     isUploadingAvatar: Boolean = false,
     onAvatarPick: (ByteArray) -> Unit = {},
@@ -154,6 +158,23 @@ fun AccountScreen(
                         stringResource(Res.string.account_app_version),
                         it
                     )
+                )
+            }
+            if (canCheckUpdates) {
+                val release = (updateState as? UpdateState.Available)?.release
+                add(
+                    AccountInfoItem(
+                        SolarIcons.Linear.Smartphone,
+                        stringResource(Res.string.account_updates),
+                        when (updateState) {
+                            UpdateState.Idle -> ""
+                            UpdateState.Checking -> stringResource(Res.string.account_updates_checking)
+                            UpdateState.UpToDate -> stringResource(Res.string.account_updates_latest)
+                            UpdateState.Failed -> stringResource(Res.string.account_updates_failed)
+                            is UpdateState.Available -> stringResource(Res.string.account_updates_available, updateState.release.version)
+                        },
+                        onClick = { if (release != null) uriHandler.openUri(release.url) else onCheckUpdates() },
+                    ),
                 )
             }
         },

@@ -1,10 +1,20 @@
 package com.wolfeleo2.fika
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import com.google.android.gms.location.CurrentLocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.wolfeleo2.fika.tracking.LocationTracker
+import com.wolfeleo2.fika.tracking.Ping
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,4 +49,39 @@ class AndroidLocationTracker(private val context: Context) : LocationTracker {
         context.stopService(Intent(context, LocationService::class.java))
         running.value = false
     }
+
+    @SuppressLint("MissingPermission") // hasPermission is checked first
+    override suspend fun currentPosition(): Ping? {
+        if (!hasPermission()) return null
+        // While tracking, a recent fix is usually there already, so this rarely waits.
+        val request = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setMaxUpdateAgeMillis(MAX_FIX_AGE_MS)
+            .setDurationMillis(FIX_TIMEOUT_MS)
+            .build()
+        val cancel = CancellationTokenSource()
+        val location = withTimeoutOrNull(FIX_TIMEOUT_MS) {
+            suspendCancellableCoroutine<Location?> { cont ->
+                cont.invokeOnCancellation { cancel.cancel() }
+                LocationServices.getFusedLocationProviderClient(context)
+                    .getCurrentLocation(request, cancel.token)
+                    .addOnCompleteListener { if (cont.isActive) cont.resume(if (it.isSuccessful) it.result else null) }
+            }
+        }
+        return location?.toPing()
+    }
+
+    private companion object {
+        const val MAX_FIX_AGE_MS = 15_000L
+        const val FIX_TIMEOUT_MS = 5_000L
+    }
 }
+
+internal fun Location.toPing() = Ping(
+    lat = latitude,
+    lng = longitude,
+    heading = if (hasBearing()) bearing else null,
+    speed = if (hasSpeed()) speed else null,
+    accuracy = if (hasAccuracy()) accuracy else null,
+    atMillis = time,
+)

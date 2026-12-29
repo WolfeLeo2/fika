@@ -8,6 +8,7 @@ class FakeTracker(var permission: Boolean = true) : LocationTracker {
     override val isTracking: StateFlow<Boolean> = tracking
     val started = mutableListOf<Pair<String, String>>()
     var stops = 0
+    var position: Ping? = null
 
     override fun hasPermission() = permission
 
@@ -17,6 +18,8 @@ class FakeTracker(var permission: Boolean = true) : LocationTracker {
         tracking.value = true
         return true
     }
+
+    override suspend fun currentPosition() = position
 
     override fun stop() {
         stops++

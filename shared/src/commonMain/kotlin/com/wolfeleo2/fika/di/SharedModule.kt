@@ -19,9 +19,11 @@ import com.wolfeleo2.fika.orders.MainViewModel
 import com.wolfeleo2.fika.orders.OrderDetailViewModel
 import com.wolfeleo2.fika.orders.OrdersRepository
 import com.wolfeleo2.fika.profile.ProfileRepository
+import com.wolfeleo2.fika.orders.ShopGateViewModel
 import com.wolfeleo2.fika.orders.ShopRepository
 import com.wolfeleo2.fika.orders.TodayViewModel
 import com.wolfeleo2.fika.settings.ThemeSettings
+import com.wolfeleo2.fika.settings.UpdatesViewModel
 import com.wolfeleo2.fika.tracking.NavigationProgress
 import com.wolfeleo2.fika.tracking.TrackingRepository
 import kotlin.time.Clock
@@ -48,6 +50,8 @@ fun sharedModule(config: SupabaseConfig) = module {
     viewModelOf(::TodayViewModel)
     viewModelOf(::HistoryViewModel)
     viewModelOf(::MainViewModel)
+    viewModelOf(::ShopGateViewModel)
+    viewModelOf(::UpdatesViewModel)
     single<TrackingRepository> { SupabaseTrackingRepository(get()) }
     single { NavigationProgress() }
     single { ThemeSettings(get()) }

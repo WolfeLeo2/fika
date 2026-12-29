@@ -33,15 +33,26 @@ private class ShopDto(
     val phone: String? = null,
 )
 
+/**
+ * [SessionStatus.RefreshFailure] means the token expired while the server couldn't be reached. The session is kept
+ * and the refresh retried, so the rider stays signed in; a revoked or banned session ends as NotAuthenticated.
+ */
+internal fun SessionStatus.toSessionState(): SessionState = when (this) {
+    is SessionStatus.Initializing -> SessionState.Loading
+    is SessionStatus.Authenticated, is SessionStatus.RefreshFailure -> SessionState.SignedIn
+    is SessionStatus.NotAuthenticated -> SessionState.SignedOut
+}
+
+/** `tenants.status`; anything unknown counts as active so a new status never locks riders out. */
+internal fun shopStatusFromDb(value: String): ShopStatus = when (value) {
+    "suspended" -> ShopStatus.Suspended
+    "pending" -> ShopStatus.Pending
+    else -> ShopStatus.Active
+}
+
 class SupabaseAuthRepository(private val supabase: SupabaseClient) : AuthRepository {
 
-    override val sessionState: Flow<SessionState> = supabase.auth.sessionStatus.map {
-        when (it) {
-            is SessionStatus.Initializing -> SessionState.Loading
-            is SessionStatus.Authenticated -> SessionState.SignedIn
-            else -> SessionState.SignedOut
-        }
-    }
+    override val sessionState: Flow<SessionState> = supabase.auth.sessionStatus.map { it.toSessionState() }
 
     override suspend fun signOut() {
         try {
@@ -70,11 +81,7 @@ class SupabaseAuthRepository(private val supabase: SupabaseClient) : AuthReposit
                         null
                     }
                 },
-                status = when (dto.status) {
-                    "suspended" -> ShopStatus.Suspended
-                    "pending" -> ShopStatus.Pending
-                    else -> ShopStatus.Active
-                },
+                status = shopStatusFromDb(dto.status),
                 phone = dto.phone,
             ),
         )

@@ -3,6 +3,7 @@ package com.wolfeleo2.fika.orders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wolfeleo2.fika.tracking.LocationTracker
+import com.wolfeleo2.fika.tracking.Ping
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,9 @@ data class CollectUiState(
     val shop: ShopInfo? = null,
     val method: PayMethod? = null,
     val mpesaCode: String = "",
+    /** Save where the rider is as the customer's location. Only offered when [canSaveSpot]. */
+    val saveSpot: Boolean = true,
+    val locationPermission: Boolean = false,
     val busy: Boolean = false,
     val error: RpcError? = null,
     val done: CollectDone? = null,
@@ -30,11 +34,16 @@ data class CollectUiState(
     val gone: Boolean = false,
 ) {
     val prepaid: Boolean get() = order?.paymentMode == PaymentMode.Prepaid
+    /** The customer never dropped a pin, and the rider's position is available to fill it in. */
+    val canSaveSpot: Boolean get() = order?.hasDestination == false && locationPermission
     val mpesaCodeValid: Boolean get() = mpesaCode.isEmpty() || MPESA_CODE.matches(mpesaCode)
     val canConfirm: Boolean
         get() = order != null && !busy &&
             (prepaid || (method != null && (method != PayMethod.Mpesa || mpesaCodeValid)))
 }
+
+/** A vaguer fix than this would send the next rider to the wrong gate, so it isn't saved. */
+private const val MAX_SPOT_ACCURACY_M = 100f
 
 private val MPESA_CODE = Regex("[A-Z0-9]{8,12}")
 
@@ -52,11 +61,13 @@ class CollectViewModel(
         viewModelScope.launch {
             val order = repo.openOrders().getOrNull()?.firstOrNull { it.id == orderId && it.status == OrderStatus.OnTheWay }
             val shop = shops.myShop().getOrNull()
-            _state.update { it.copy(loading = false, order = order, shop = shop, gone = order == null) }
+            _state.update { it.copy(loading = false, order = order, shop = shop, gone = order == null, locationPermission = tracker.hasPermission()) }
         }
     }
 
     fun selectMethod(method: PayMethod) = _state.update { it.copy(method = method, error = null) }
+
+    fun onSaveSpotChange(save: Boolean) = _state.update { it.copy(saveSpot = save) }
 
     /** Uppercase and strip everything but letters and digits, as the server does. */
     fun onMpesaCodeChange(raw: String) =
@@ -76,14 +87,14 @@ class CollectViewModel(
             method == PayMethod.Mpesa -> PaymentOutcome.Mpesa
             else -> PaymentOutcome.Cash
         }
-        submit(order, outcome) { repo.markDelivered(order.id, method, code, null) }
+        submit(order, outcome) { spot -> repo.markDelivered(order.id, method, code, null, spot) }
     }
 
     /** "Leave items, not paid": delivered, the customer keeps the items and owes the money. */
     fun leaveUnpaid(reason: String) {
         val order = _state.value.order ?: return
         if (reason.isBlank() || order.paymentMode == PaymentMode.Prepaid) return
-        submit(order, PaymentOutcome.NotPaid) { repo.markDelivered(order.id, null, null, reason.trim()) }
+        submit(order, PaymentOutcome.NotPaid) { spot -> repo.markDelivered(order.id, null, null, reason.trim(), spot) }
     }
 
     /** "Bring items back": order becomes `returned`. */
@@ -98,11 +109,16 @@ class CollectViewModel(
         }
     }
 
-    private fun submit(order: Order, outcome: PaymentOutcome, call: suspend () -> Result<Unit>) {
+    private fun submit(order: Order, outcome: PaymentOutcome, call: suspend (spot: Ping?) -> Result<Unit>) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            val failure = call().exceptionOrNull()
+            val s = _state.value
+            // No good fix never blocks the delivery: it just goes through without a saved spot.
+            val spot = if (s.canSaveSpot && s.saveSpot) {
+                tracker.currentPosition()?.takeIf { (it.accuracy ?: Float.MAX_VALUE) <= MAX_SPOT_ACCURACY_M }
+            } else null
+            val failure = call(spot).exceptionOrNull()
             if (failure == null) tracker.stop()
             _state.update {
                 it.copy(

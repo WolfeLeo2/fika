@@ -57,7 +57,7 @@ What a signed-in rider can read directly (RLS, `select` only):
 - `customers` linked to one of their `assigned` / `picked_up` / `on_the_way` orders (name, phone, saved location, landmark).
 - Their own shop's row in `tenants` (name, `logo_path`, till/paybill, `status`).
 - Their own `profiles` row (`full_name`, `phone`, `avatar_path`).
-- `rider_history` for past orders (customer phone hidden after 24 h).
+- `rider_history` for past orders (customer phone hidden after 24 h). `cash_received_at` is set once the shop confirms it has the cash (web migration `20261229120000_platform_and_cash`; push it before shipping an app build that reads it).
 
 Realtime: subscribe to `postgres_changes` on `orders` (RLS applies). A reassigned order stops matching the rider's policy, so Realtime sends nothing for it: refetch the list on every event, on resume and on pull to refresh, and treat an order that disappears as reassigned.
 
@@ -76,7 +76,7 @@ Rider RPCs fail with a stable code in the Postgres error's `message` and `hint`,
 Rider auth: the rider types **shop code + phone number + 6-digit PIN**. Accounts use a synthetic email built from the normalised phone and the lowercased shop code (`254712345678@k7q2mx.riders.invalid`). Sign-in flow:
 1. Uppercase and validate the 6-character shop code, then call `rider_shop_lookup`. Null → "We couldn't find that shop code." `suspended` → "Your shop's account is paused. Talk to the shop owner." Otherwise show the shop's name and logo on the sign-in screen.
 2. Normalise the phone (accept `07…`, `01…`, `+254…`, `254…`) and call `signInWithPassword(email, pin)`. Auth error `invalid_credentials` → "Wrong phone number or PIN." `user_banned` → "Your rider account is turned off. Talk to the shop owner." (deactivating a rider bans their auth user). Network failure → retry message, not a credentials error.
-3. Remember the shop code on the device. Load the shop's name, logo and till from `tenants` and show them in the app bar. On launch and resume, re-read `tenants.status`; if `suspended`, show the paused screen. If the session refresh fails with `user_banned`, sign out and show the turned-off message.
+3. Remember the shop code on the device. Load the shop's name, logo and till from `tenants` and show them in the app bar. On launch and resume, re-read `tenants.status` (`ShopGateViewModel`); if `suspended`, stop tracking and show the paused screen. If the session refresh fails with `user_banned`, sign out and show the turned-off message.
 
 A rider who works for two shops has two accounts and signs out to switch. Accounts are created by the owner from the web dashboard. There is no sign-up, no SMS OTP, and no password reset in the app.
 

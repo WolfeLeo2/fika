@@ -1,6 +1,8 @@
 package com.wolfeleo2.fika.tracking
 
 import com.wolfeleo2.fika.orders.OrderStatus
+import com.wolfeleo2.fika.orders.RpcError
+import com.wolfeleo2.fika.orders.RpcFailure
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,6 +45,9 @@ interface LocationTracker {
     fun start(orderId: String, customerFirstName: String): Boolean
 
     fun stop()
+
+    /** Where the rider is right now, or null without permission or a fix within a few seconds. */
+    suspend fun currentPosition(): Ping?
 }
 
 const val MIN_MOVE_METERS = 15.0
@@ -63,6 +68,9 @@ fun shouldSend(last: Ping?, next: Ping): Boolean =
         distanceMeters(last.lat, last.lng, next.lat, next.lng) >= MIN_MOVE_METERS ||
         next.atMillis - last.atMillis >= MAX_QUIET_MILLIS
 
+/** The server won't take this rider's position any more: shop suspended or rider turned off. */
+private val REFUSED = setOf(RpcError.ShopSuspended, RpcError.RiderInactive, RpcError.NotARider)
+
 enum class ReportOutcome {
     /** Moved too little and too recently; nothing sent. */
     Skipped,
@@ -71,7 +79,7 @@ enum class ReportOutcome {
     /** The send failed (offline). Nothing is queued: the next sample is simply tried instead. */
     Failed,
 
-    /** The order is no longer on the way (delivered, returned or cancelled): stop tracking. */
+    /** The order is no longer on the way, or the shop or rider was turned off: stop tracking. */
     Stop,
 }
 
@@ -85,7 +93,9 @@ class PositionReporter(private val repo: TrackingRepository) {
 
     suspend fun onLocation(ping: Ping, etaSeconds: Int? = null, distanceM: Int? = null): ReportOutcome = lock.withLock {
         if (!shouldSend(lastSent, ping)) return ReportOutcome.Skipped
-        val result = repo.report(ping, etaSeconds, distanceM).getOrElse { return ReportOutcome.Failed }
+        val result = repo.report(ping, etaSeconds, distanceM).getOrElse { e ->
+            return if ((e as? RpcFailure)?.error in REFUSED) ReportOutcome.Stop else ReportOutcome.Failed
+        }
         lastSent = ping
         if (result?.status == OrderStatus.OnTheWay) ReportOutcome.Sent else ReportOutcome.Stop
     }

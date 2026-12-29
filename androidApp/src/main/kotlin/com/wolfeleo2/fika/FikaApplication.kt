@@ -5,6 +5,7 @@ import com.wolfeleo2.fika.di.SupabaseConfig
 import com.wolfeleo2.fika.di.sharedModule
 import org.koin.android.ext.koin.androidContext
 import com.wolfeleo2.fika.auth.ShopCodeStore
+import com.wolfeleo2.fika.settings.AppUpdates
 import com.wolfeleo2.fika.settings.ThemeStore
 import com.wolfeleo2.fika.tracking.LocationTracker
 import org.koin.core.context.startKoin
@@ -20,6 +21,7 @@ class FikaApplication : Application() {
                 module {
                     single<ShopCodeStore> { PrefsShopCodeStore(get()) }
                     single<ThemeStore> { PrefsThemeStore(get()) }
+                    single<AppUpdates> { GithubUpdates(androidContext()) }
                     single<LocationTracker> { AndroidLocationTracker(androidContext()) }
                 },
             )

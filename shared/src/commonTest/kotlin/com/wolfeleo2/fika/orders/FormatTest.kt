@@ -37,6 +37,12 @@ class FormatTest {
         assertNull(firstName(null))
     }
 
+    @Test fun dayLabelIsNairobi() {
+        assertEquals("Tuesday 1 December", dayLabel(Instant.parse("2026-12-01T09:00:00Z")))
+        // 22:30 UTC on Monday 30 Nov is already Tuesday in Nairobi.
+        assertEquals("Tuesday 1 December", dayLabel(Instant.parse("2026-11-30T22:30:00Z")))
+    }
+
     @Test fun dayIsNairobiNotUtc() {
         // 22:30 UTC on 11 Nov is already 01:30 on 12 Nov in Nairobi (UTC+3).
         val now = Instant.parse("2026-11-11T22:30:00Z")

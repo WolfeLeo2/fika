@@ -1,5 +1,6 @@
 package com.wolfeleo2.fika.today
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import com.wolfeleo2.fika.RiderAvatar
+import com.wolfeleo2.fika.orders.initials
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalUriHandler
@@ -81,6 +88,7 @@ private val SegmentGap = 2.dp
 @Composable
 fun TodayRoute(
     shopName: String?,
+    shopLogo: ByteArray?,
     onOpenOrder: (String) -> Unit,
     contentPadding: PaddingValues,
     viewModel: TodayViewModel = koinViewModel(),
@@ -94,6 +102,7 @@ fun TodayRoute(
     TodayScreen(
         state = state,
         shopName = shopName,
+        shopLogo = shopLogo,
         onRefresh = viewModel::refresh,
         onOpenOrder = onOpenOrder,
         onResumeTracking = viewModel::resumeTracking,
@@ -107,6 +116,7 @@ fun TodayRoute(
 fun TodayScreen(
     state: TodayUiState,
     shopName: String?,
+    shopLogo: ByteArray?,
     onRefresh: () -> Unit,
     onOpenOrder: (String) -> Unit,
     onResumeTracking: () -> Unit,
@@ -127,7 +137,7 @@ fun TodayScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(SegmentGap),
         ) {
-            item { Header(shopName) }
+            item { Header(shopName, state.dateLabel, shopLogo) }
 
             if (state.offline) {
                 item {
@@ -176,11 +186,21 @@ fun TodayScreen(
                     }
                 }
 
+                // Only once today's history has loaded: before that, zeros would be a lie.
+                val showDay = state.closedKnown
+                if (showDay && !state.isEmpty) {
+                    item(key = "day") { DaySummaryCard(state, Modifier.animateItem().padding(top = spacing.lg)) }
+                }
+
                 // A failed first load leaves the list empty, which must not read as "no deliveries".
                 if (state.isEmpty && !state.offline) {
+                    // With nothing to deliver, the day so far still fills the screen with something useful.
+                    if (showDay) {
+                        item(key = "day") { DaySummaryCard(state, Modifier.animateItem().padding(top = spacing.md)) }
+                    }
                     item {
                         Box(
-                            modifier = Modifier.fillParentMaxHeight(0.7f),
+                            modifier = Modifier.fillParentMaxHeight(if (showDay) 0.45f else 0.7f),
                             contentAlignment = Alignment.Center,
                         ) {
                             EmptyState(
@@ -193,6 +213,11 @@ fun TodayScreen(
                                     },
                                 ),
                                 caughtUp = state.deliveredCount > 0,
+                                hint = if (state.deliveredCount > 0 && state.cashKes > 0) {
+                                    stringResource(Res.string.today_hand_over_cash, formatKes(state.cashKes))
+                                } else {
+                                    stringResource(Res.string.today_empty_hint)
+                                },
                             )
                         }
                     }
@@ -274,19 +299,118 @@ private fun QueueRowSkeleton(shape: Shape) {
     }
 }
 
-/** Which shop's deliveries these are: a rider with two shops has two accounts and must be able to tell. */
+/**
+ * The day and which shop's deliveries these are (a rider with two shops has two accounts and must be able to tell),
+ * with the shop's logo top right where an app's avatar usually sits.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Header(shopName: String?) {
-    Text(
-        // Empty while the shop loads, so the list below doesn't jump when the name arrives.
-        text = shopName.orEmpty(),
-        style = MaterialTheme.typography.headlineSmallEmphasized,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = FikaTheme.spacing.xxs).semantics { heading() },
-    )
+private fun Header(shopName: String?, dateLabel: String, logo: ByteArray?) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = FikaTheme.spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FikaTheme.spacing.sm),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = dateLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                // Empty while the shop loads, so the list below doesn't jump when the name arrives.
+                text = shopName.orEmpty(),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        // Decorative: the shop's name is right beside it.
+        if (shopName != null) RiderAvatar(initials = initials(shopName), size = 44.dp, avatarBytes = logo)
+    }
+}
+
+/**
+ * Today so far, shown with or without deliveries so an empty day still has something to read:
+ * progress, how many are delivered, and the cash the rider holds for the shop.
+ * Inverse surface so it reads as a summary apart from the delivery cards, in light and dark.
+ */
+@Composable
+private fun DaySummaryCard(state: TodayUiState, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = FikaTheme.spacing
+    val delivered = state.deliveredCount
+    val total = state.dayTotal
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = FikaTheme.shapes.large,
+        color = scheme.inverseSurface,
+        contentColor = scheme.inverseOnSurface,
+    ) {
+        Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.today_your_day),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                Text(
+                    if (total > 0) stringResource(Res.string.today_day_progress, delivered, total)
+                    else stringResource(Res.string.today_day_none),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            // One segment per delivery; the text above already says it, so TalkBack skips the bar.
+            Row(
+                Modifier.fillMaxWidth().clearAndSetSemantics { },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                repeat(total.coerceAtLeast(1)) { i ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (i < delivered) FikaTheme.success.successContainer
+                                else scheme.inverseOnSurface.copy(alpha = 0.2f),
+                            ),
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                DayTile(
+                    label = stringResource(Res.string.today_day_delivered),
+                    value = delivered.toString(),
+                    sub = (total - delivered).takeIf { it > 0 }?.let { stringResource(Res.string.today_day_to_go, it) },
+                    modifier = Modifier.weight(1f),
+                )
+                DayTile(
+                    label = stringResource(Res.string.today_day_cash),
+                    value = formatKes(state.cashKes),
+                    sub = state.mpesaKes.takeIf { it > 0 }?.let { stringResource(Res.string.today_day_mpesa, formatKes(it)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayTile(label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) { },
+        shape = FikaTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.08f),
+    ) {
+        Column(Modifier.padding(FikaTheme.spacing.sm)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            sub?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
 }
 
 /** A load failed and what's shown may be stale. With [onRetry], the banner offers "Try again". */
@@ -335,7 +459,7 @@ private fun SectionHeading(title: String, modifier: Modifier = Modifier, trailin
 }
 
 @Composable
-private fun EmptyState(title: String, caughtUp: Boolean, modifier: Modifier = Modifier) {
+private fun EmptyState(title: String, caughtUp: Boolean, hint: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -353,9 +477,10 @@ private fun EmptyState(title: String, caughtUp: Boolean, modifier: Modifier = Mo
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(Res.string.today_empty_hint),
+            text = hint,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -560,10 +685,13 @@ private fun TodayScreenPreview() {
                 loading = false,
                 orders = sampleOrders,
                 closedToday = sampleClosed,
+                closedKnown = true,
+                dateLabel = "Tuesday 1 December",
                 tracking = true,
                 locationPermission = true,
             ),
             shopName = "Amani Boutique",
+            shopLogo = null,
             onRefresh = {},
             onOpenOrder = {},
             onResumeTracking = {},
@@ -580,6 +708,32 @@ private fun TodayScreenLoadingPreview() {
         TodayScreen(
             state = TodayUiState(loading = true),
             shopName = "Amani Boutique",
+            shopLogo = null,
+            onRefresh = {},
+            onOpenOrder = {},
+            onResumeTracking = {},
+            onOpenSettings = {},
+            contentPadding = PaddingValues(0.dp),
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun TodayScreenCaughtUpPreview() {
+    FikaTheme {
+        TodayScreen(
+            state = TodayUiState(
+                loading = false,
+                closedToday = listOf(
+                    ClosedOrder("1", OrderStatus.Delivered, "Wanjiku", "Milimani", PaymentOutcome.Cash, 2450),
+                    ClosedOrder("2", OrderStatus.Delivered, "Brian", "Section 58", PaymentOutcome.Mpesa, 1800),
+                ),
+                closedKnown = true,
+                dateLabel = "Tuesday 1 December",
+            ),
+            shopName = "Amani Boutique",
+            shopLogo = null,
             onRefresh = {},
             onOpenOrder = {},
             onResumeTracking = {},
