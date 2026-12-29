@@ -36,6 +36,8 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             // In-app turn-by-turn (CLAUDE.md). It bundles the Maps SDK, so play-services-maps is not added.
             implementation(libs.google.navigation)
+            // For the Play Services availability check before opening a Google map (already shipped by :androidApp).
+            implementation(libs.play.services.location)
         }
         commonMain.dependencies {
             implementation(project(":shared"))

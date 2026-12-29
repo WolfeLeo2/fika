@@ -200,7 +200,7 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
                     navBar = navBar,
                     onToggle = toggle,
                     onBack = onBack,
-                    onOpenGoogleMaps = { uriHandler.openUri("google.navigation:q=${order.destLat},${order.destLng}") },
+                    onOpenGoogleMaps = { uriHandler.openDirections(order.destLat, order.destLng) },
                     onDelivered = onDelivered,
                 )
             }
@@ -228,7 +228,7 @@ fun NavigationRoute(orderId: String, onBack: () -> Unit, onDelivered: () -> Unit
                                 unavailable = null
                                 attempt++
                             },
-                            onOpenGoogleMaps = { uriHandler.openUri("google.navigation:q=${order.destLat},${order.destLng}") },
+                            onOpenGoogleMaps = { uriHandler.openDirections(order.destLat, order.destLng) },
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
@@ -556,6 +556,7 @@ private fun NavUnavailablePanel(
     val message = stringResource(
         when (reason) {
             NavUnavailableReason.NoKey -> Res.string.nav_error_no_key
+            NavUnavailableReason.NoPlayServices -> Res.string.nav_error_no_play_services
             NavUnavailableReason.NoPermission -> Res.string.nav_error_no_permission
             NavUnavailableReason.TermsDeclined -> Res.string.nav_error_terms
             NavUnavailableReason.NoGpsFix -> Res.string.nav_error_no_gps

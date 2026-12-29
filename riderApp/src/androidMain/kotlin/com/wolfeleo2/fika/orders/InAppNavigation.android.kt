@@ -19,6 +19,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.navigation.ListenableResultFuture
 import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationApi
@@ -82,6 +84,8 @@ actual fun InAppNavigationView(
     val blocked = when {
         activity == null -> NavUnavailableReason.Failed("no activity")
         !hasMapsKey(context) -> NavUnavailableReason.NoKey
+        // Without Play Services the SDK's view freezes the app instead of reporting an error.
+        !hasPlayServices(context) -> NavUnavailableReason.NoPlayServices
         !hasLocation(context) -> NavUnavailableReason.NoPermission
         else -> null
     }
@@ -222,6 +226,9 @@ actual fun InAppNavigationView(
 internal fun hasMapsKey(context: Context): Boolean = runCatching {
     context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData?.getString(API_KEY_META)
 }.getOrNull().isNullOrBlank().not()
+
+internal fun hasPlayServices(context: Context): Boolean =
+    GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
 internal fun hasLocation(context: Context): Boolean =
     context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

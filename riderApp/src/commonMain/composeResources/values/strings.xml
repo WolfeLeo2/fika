@@ -38,7 +38,7 @@
     <string name="today_cash_in_hand">%1$s cash in hand</string>
     <string name="today_empty_title">No deliveries yet</string>
     <string name="today_nothing_now">Nothing to deliver right now</string>
-    <string name="today_load_failed">Couldn\'t load your deliveries.</string>
+    <string name="today_load_failed">Couldn't load your deliveries.</string>
     <string name="today_caught_up">All caught up</string>
     <string name="today_empty_hint">New deliveries will show up here.</string>
     <string name="today_your_day">Your day</string>
@@ -130,7 +130,7 @@
     <string name="account_updates">Check for updates</string>
     <string name="account_updates_checking">Checking</string>
     <string name="account_updates_latest">Up to date</string>
-    <string name="account_updates_failed">Couldn\'t check. Try again</string>
+    <string name="account_updates_failed">Couldn't check. Try again</string>
     <string name="account_updates_available">Get %1$s</string>
     <string name="account_change_photo">Change photo</string>
     <string name="account_sign_out">Sign out</string>
@@ -161,6 +161,7 @@
     <string name="nav_error_title">Navigation couldn't start</string>
     <string name="nav_error_no_key">In-app navigation isn't set up in this version of the app.</string>
     <string name="nav_error_no_permission">Allow location access in Settings so we can find where you are.</string>
+    <string name="nav_error_no_play_services">In-app navigation needs Google Play Services, which is missing or out of date on this phone.</string>
     <string name="nav_error_terms">In-app navigation needs you to accept Google's navigation terms.</string>
     <string name="nav_error_no_gps">We can't find your location yet. Move somewhere with a clear view of the sky.</string>
     <string name="nav_error_offline">There's no connection right now. Check your data and try again.</string>
@@ -236,7 +237,7 @@
     <string name="sheet_call_shop_hint">The shop decides whether the customer keeps the items. Ask if you're not sure.</string>
     <string name="sheet_leave_unpaid">Leave items, not paid</string>
     <string name="sheet_bring_back">Bring items back</string>
-    <string name="save_spot">Save this spot as the customer\'s location</string>
+    <string name="save_spot">Save this spot as the customer's location</string>
     <string name="collect_gone">This delivery is no longer on the way.</string>
     <string name="success_title">Delivered!</string>
     <string name="success_meta">%1$s, %2$s</string>

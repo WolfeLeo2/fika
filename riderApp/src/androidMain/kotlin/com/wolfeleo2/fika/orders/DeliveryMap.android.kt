@@ -59,7 +59,7 @@ internal object MapCache {
 actual fun DeliveryMap(destLat: Double, destLng: Double, title: String, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    if (!hasMapsKey(context)) return
+    if (!hasMapsKey(context) || !hasPlayServices(context)) return
 
     val mapKey = "$destLat,$destLng"
     val mapView = remember(mapKey) { MapCache.obtain(context, mapKey) }

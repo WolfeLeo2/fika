@@ -261,7 +261,7 @@ private fun OrderContent(
             onCall = { order.customerPhone?.let { uriHandler.openUri("tel:$it") } },
             // The in-progress route lives behind the bottom bar's Navigate; before that this previews it in Google Maps.
             onDirections = if (order.status != OrderStatus.OnTheWay && order.hasDestination) {
-                { uriHandler.openUri("google.navigation:q=${order.destLat},${order.destLng}") }
+                { uriHandler.openDirections(order.destLat, order.destLng) }
             } else null,
         )
         StatusProgress(order.status, Modifier.padding(top = spacing.md))

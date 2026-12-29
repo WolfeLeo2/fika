@@ -120,6 +120,15 @@ Supabase URL + anon key (`supabase.url`, `supabase.anonKey`) and the Google Maps
 ./gradlew :androidApp:assembleRelease      # signed release APK (GitHub Releases / Play)
 ```
 
+UI checks without an emulator: `apksim`, an experimental, hidden command in Google's Android CLI. It runs the APK as a Mac process, so the local Supabase at `127.0.0.1` works without `adb reverse`. It has no Play Services: use the emulator for maps, navigation, tracking and permission prompts.
+
+```bash
+export ANDROID_CLI_APKSIM=1
+android apksim -- androidApp/build/outputs/apk/debug/androidApp-debug.apk --instance fika --system-bars
+android apksim -- screenshot out.png       # also: input tap X Y, input text "...", logcat
+android apksim -- ctl fika night yes       # dark mode; `ctl fika quit` closes the app
+```
+
 ## Working rules
 
 - Prefer small, reviewable changes. When changing a file, explain the change as a short diff first, then give the full updated file.

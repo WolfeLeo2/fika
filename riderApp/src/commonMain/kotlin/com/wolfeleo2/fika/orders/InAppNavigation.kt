@@ -2,11 +2,19 @@ package com.wolfeleo2.fika.orders
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.UriHandler
 import com.wolfeleo2.fika.tracking.NavigationProgress
+
+/** Opens Google Maps directions, in the browser when the app isn't installed (openUri throws if nothing handles a link). */
+internal fun UriHandler.openDirections(lat: Double?, lng: Double?) {
+    runCatching { openUri("google.navigation:q=$lat,$lng") }
+        .recoverCatching { openUri("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng") }
+}
 
 /** Why in-app navigation could not run; [detail] is for logs, the screen words each case itself. */
 sealed class NavUnavailableReason(val detail: String) {
     data object NoKey : NavUnavailableReason("no Maps API key in the manifest")
+    data object NoPlayServices : NavUnavailableReason("Google Play Services missing or out of date")
     data object NoPermission : NavUnavailableReason("location permission not granted")
     data object TermsDeclined : NavUnavailableReason("Navigation SDK terms not accepted")
     data object NoGpsFix : NavUnavailableReason("no location fix to start the route from")
